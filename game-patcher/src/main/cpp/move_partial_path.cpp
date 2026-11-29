@@ -8,26 +8,30 @@
 //
 // Problem: a unit whose path search could not reach the goal gets a path to the closest cell it reached, walks there and then
 // stops: its move order counts as done, it goes idle (and fights whatever is in range), however far the goal still is.
-// Fix: at the end of such a path a unit on a move order plans again towards the same goal, a few times per order.
+// Fix: at the end of such a path a unit on a move order plans again towards the same goal, as long as it keeps getting closer.
 //
 // A path to the closest reached cell sets the AI's retry flag (AI + 0x3C0). The move state (AIInternalMoveToState) was meant to try
 // one more path then: its start (0x0074DADA) sets a "try one more repath" byte (state + 0x4A) and its update (0x00748E46) clears it
 // when a path arrives that is not a partial one, but nothing ever acts on it, and the update's periodic re-plan only fires when the
 // goal moves. So at the end of the partial path (0x007492E8, where both ways into the arrival meet) the state reports success.
 //
-// The byte becomes a budget: the state's start sets it to EXTRA_PATHS instead of 1, the update still clears it for a full path. At
-// the arrival, a unit in the plain move state (state 1, the one player and script move orders use), whose path was partial, with
-// budget left, whose path took it at least one cell and ends more than 40 units from the goal, asks for a new path towards the same
-// goal through the state's own computePath (vtable + 0x44, as the update's re-plan does) and the state goes on (STATE_CONTINUE,
-// 0x00749338). The budget is spent when the request is queued (AI + 0x3B1, waiting for a path); a request the game delays because the
-// last path is less than two frames old is simply repeated on the next update. Everything else ends as before. The test reads only
-// the game's state, and its float comparisons are exact in the dll's SSE code, so it decides the same on every machine.
+// The byte becomes the progress record (the state's other bytes are all used; + 0x4B is a RotWK flag): 0 ends at the next partial
+// path as before, the low 7 bits hold the best distance to the goal so far in PROGRESS_STEP steps (FRESH before the first partial
+// path), the top bit that the last partial path did not beat it. The state's start sets FRESH instead of 1, the update still clears
+// the byte for a full path. At the arrival, a unit in the plain move state (state 1, the one player and script move orders use), whose
+// path was partial, whose path took it at least one cell and ends more than 40 units from the goal, asks for a new path towards the
+// same goal through the state's own computePath (vtable + 0x44, as the update's re-plan does) and the state goes on (STATE_CONTINUE,
+// 0x00749338), unless this is the second partial path in a row that ends no closer than the best step (a first one may be a detour
+// around a crowd; units that only shuffle in a crowd stop). The best distance only shrinks, so the chain ends. The record is written
+// when the request is queued (AI + 0x3B1, waiting for a path); a request the game delays because the last path is less than two
+// frames old is simply repeated on the next update. Everything else ends as before. The test reads only the game's state, and its
+// float comparisons are exact in the dll's SSE code, so it decides the same on every machine.
 
 using namespace patching;
 
 namespace {
 
-    constexpr uintptr_t STATE_START_BUDGET = 0x0074DBC9;
+    constexpr uintptr_t STATE_START_PROGRESS = 0x0074DBC9;
     constexpr uintptr_t ARRIVAL = 0x007492E8;
     constexpr uintptr_t ARRIVAL_RESUME = 0x007492EF;
     constexpr uintptr_t STATE_CONTINUE = 0x00749338;
@@ -36,13 +40,17 @@ namespace {
     // thiscall(ai update): the id of the AI's current state; keeps ecx
     constexpr uintptr_t CURRENT_STATE = 0x00660AC1;
 
-    constexpr BYTE EXTRA_PATHS = 4;
+    constexpr BYTE FRESH = 0x7F;
+    constexpr BYTE BEST_MASK = 0x7F;
+    constexpr BYTE NO_PROGRESS = 0x80;
+    constexpr BYTE MAX_STEPS = 0x7E;
+    constexpr float PROGRESS_STEP = 40.0f;
     constexpr uint32_t MOVE_TO_STATE = 1;
     constexpr float MIN_STEP = 10.0f;
     constexpr float GOAL_REACHED = 40.0f;
 
     constexpr size_t STATE_GOAL = 0x20;
-    constexpr size_t STATE_BUDGET = 0x4A;
+    constexpr size_t STATE_PROGRESS = 0x4A;
     constexpr size_t STATE_COMPUTE_PATH_SLOT = 0x44;
     constexpr size_t AI_PATH = 0x140;
     constexpr size_t AI_WAITING_FOR_PATH = 0x3B1;
@@ -62,12 +70,24 @@ namespace {
         return dx * dx + dy * dy;
     }
 
+    // The smallest number of PROGRESS_STEPs longer than the distance, at most MAX_STEPS.
+    BYTE steps(const float squaredDistance) {
+        for (BYTE count = 1; count < MAX_STEPS; count++) {
+            const float bound = PROGRESS_STEP * static_cast<float>(count);
+            if (squaredDistance < bound * bound) {
+                return count;
+            }
+        }
+        return MAX_STEPS;
+    }
+
     // Whether the unit plans again instead of ending its move order; asks for the path when it does.
     bool __stdcall planAgain(uint8_t *state, uint8_t *ai) {
         if (reinterpret_cast<uint32_t (__thiscall *)(uint8_t *)>(CURRENT_STATE)(ai) != MOVE_TO_STATE) {
             return false;
         }
-        if (read<uint8_t>(ai, AI_RETRY_PATH) == 0 || state[STATE_BUDGET] == 0) {
+        const BYTE progress = state[STATE_PROGRESS];
+        if (read<uint8_t>(ai, AI_RETRY_PATH) == 0 || progress == 0) {
             return false;
         }
         const auto *path = read<const uint8_t *>(ai, AI_PATH);
@@ -85,12 +105,23 @@ namespace {
         if (squaredDistance2d(from, to) < MIN_STEP * MIN_STEP || squaredDistance2d(to, goal) <= GOAL_REACHED * GOAL_REACHED) {
             return false;
         }
+        const BYTE best = (progress & BEST_MASK) == FRESH ? steps(squaredDistance2d(from, goal)) : progress & BEST_MASK;
+        const float bestBound = PROGRESS_STEP * static_cast<float>(best - 1);
+        const float squaredEnd = squaredDistance2d(to, goal);
+        BYTE next;
+        if (squaredEnd < bestBound * bestBound) {
+            next = steps(squaredEnd);
+        } else if ((progress & NO_PROGRESS) != 0) {
+            return false;
+        } else {
+            next = best | NO_PROGRESS;
+        }
         const auto computePath = reinterpret_cast<uint8_t (__thiscall *)(uint8_t *)>(read<const uintptr_t *>(state, 0)[STATE_COMPUTE_PATH_SLOT / 4]);
         if (computePath(state) == 0) {
             return false;
         }
         if (read<uint8_t>(ai, AI_WAITING_FOR_PATH) != 0) {
-            state[STATE_BUDGET]--;
+            state[STATE_PROGRESS] = next;
         }
         return true;
     }
@@ -125,13 +156,13 @@ bool applyMovePartialPath() {
 
     // mov byte [esi + 0x4A], 1: the state's start sets the "try one more repath" byte
     const BYTE startByte[4] = {0xC6, 0x46, 0x4A, 0x01};
-    const BYTE startBudget[4] = {0xC6, 0x46, 0x4A, EXTRA_PATHS};
-    set.replace(STATE_START_BUDGET, startByte, startBudget);
+    const BYTE startProgress[4] = {0xC6, 0x46, 0x4A, FRESH};
+    set.replace(STATE_START_PROGRESS, startByte, startProgress);
     // cmp byte [eax + 0x3C0], 0 / mov edi, [ebp - 0xC] / mov esi, eax / jne / mov eax, edi / mov byte [eax + 0x4A], 0: the update clears
     // the byte when a path arrives without the AI's retry flag
-    const BYTE budgetClear[20] = {0x80, 0xB8, 0xC0, 0x03, 0x00, 0x00, 0x00, 0x8B, 0x7D, 0xF4, 0x8B, 0xF0, 0x75, 0x06, 0x8B, 0xC7,
+    const BYTE progressClear[20] = {0x80, 0xB8, 0xC0, 0x03, 0x00, 0x00, 0x00, 0x8B, 0x7D, 0xF4, 0x8B, 0xF0, 0x75, 0x06, 0x8B, 0xC7,
                                   0xC6, 0x40, 0x4A, 0x00};
-    set.expect(0x00748F21, budgetClear);
+    set.expect(0x00748F21, progressClear);
     // cmp byte [esi + 0x3B1], 0: the update's test of the AI's waiting flag
     const BYTE waitingTest[7] = {0x80, 0xBE, 0xB1, 0x03, 0x00, 0x00, 0x00};
     set.expect(0x00748ED5, waitingTest);

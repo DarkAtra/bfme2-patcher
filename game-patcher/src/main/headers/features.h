@@ -330,7 +330,7 @@ namespace features {
     constexpr bool PATHFINDER_CLOSEST_CELL_ALLIES = GAME_PATCHER_PATHFINDER_CLOSEST_CELL_ALLIES != 0;
 
     // Partial paths continue: a unit on a move order that reaches the end of a path to the closest reachable cell plans again
-    // towards its goal, a few times per order, instead of stopping there (move_partial_path.cpp).
+    // towards its goal, as long as it keeps getting closer, instead of stopping there (move_partial_path.cpp).
     constexpr bool MOVE_PARTIAL_PATH = GAME_PATCHER_MOVE_PARTIAL_PATH != 0;
 
     // Tooltip upgrade description: a researched upgrade's tooltip keeps its description, with "already researched" added below
