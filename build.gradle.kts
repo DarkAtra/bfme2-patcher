@@ -2,7 +2,7 @@ import org.jetbrains.kotlin.gradle.tasks.KotlinCompilationTask
 
 allprojects {
     group = "de.darkatra.bfme2"
-    version = "0.47.0"
+    version = "1.0.0"
 
     repositories {
         mavenCentral()
