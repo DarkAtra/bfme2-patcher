@@ -19,7 +19,6 @@ import de.darkatra.bfme2.ui.UpdaterModel.State.ErrorDetails
 import kotlinx.coroutines.launch
 import java.awt.Desktop
 import kotlin.io.path.exists
-import kotlin.io.path.notExists
 
 @Composable
 fun Toolbar(
@@ -41,22 +40,12 @@ fun Toolbar(
 
         setGameToFix(gameToFix)
 
-        val gameUserDirectory = when (gameToFix) {
-            Game.BFME2 -> UpdaterContext.context.getBfme2UserDir()
-            Game.BFME2EP1 -> UpdaterContext.context.getRotwkUserDir()
-        }
-
-        if (gameUserDirectory.notExists()) {
-            gameUserDirectory.toFile().mkdirs()
-        }
-
-        val optionsIni = gameUserDirectory.resolve("options.ini")
-        if (!force && optionsIni.exists()) {
+        if (!force && OptionFileService.getOptionsFile(gameToFix).exists()) {
             setFixConfirmationDialogVisible(true)
             return
         }
 
-        OptionFileService.writeOptionsFile(optionsIni, OptionFileService.buildDefaultOptions())
+        OptionFileService.writeDefaultOptionsFile(gameToFix)
         setFixSuccessDialogVisible(true)
     }
 

@@ -6,6 +6,8 @@ import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsHoveredAsState
@@ -14,6 +16,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CutCornerShape
 import androidx.compose.material.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -23,6 +26,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.input.pointer.PointerIcon
 import androidx.compose.ui.input.pointer.pointerHoverIcon
 import androidx.compose.ui.text.TextStyle
@@ -34,6 +38,9 @@ import de.darkatra.bfme2.updater.generated.resources.check
 import org.jetbrains.compose.resources.painterResource
 
 private val upToDateColor = Color(0xFF8BC34A)
+
+// the plate keeps the status readable on bright backgrounds
+private val statusShape = CutCornerShape(4.dp)
 
 @Composable
 fun UpdateStatusBadge(
@@ -134,7 +141,10 @@ private fun StatusRow(
 ) {
     Row(
         verticalAlignment = Alignment.CenterVertically,
-        modifier = modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+        modifier = modifier
+            .background(Color.Black.copy(alpha = 0.6f), statusShape)
+            .border(1.dp, lerp(Color.Black, panelTextColor(tint), 0.4f), statusShape)
+            .padding(horizontal = 12.dp, vertical = 6.dp),
     ) {
         icon()
         Spacer(modifier = Modifier.width(8.dp))

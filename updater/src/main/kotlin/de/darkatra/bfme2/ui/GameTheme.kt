@@ -3,6 +3,8 @@ package de.darkatra.bfme2.ui
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.input.InputMode
+import androidx.compose.ui.platform.LocalInputModeManager
 import androidx.compose.ui.text.ExperimentalTextApi
 import androidx.compose.ui.text.FontHinting
 import androidx.compose.ui.text.FontRasterizationSettings
@@ -36,6 +38,12 @@ internal val smoothTextPlatformStyle: PlatformTextStyle by lazy {
             )
         ),
     )
+}
+
+// a click focuses a component as well, the focus is only worth showing while the user works with the keyboard
+@Composable
+internal fun isFocusVisible(focused: Boolean): Boolean {
+    return focused && LocalInputModeManager.current.inputMode == InputMode.Keyboard
 }
 
 internal fun panelTextColor(tint: Color): Color {

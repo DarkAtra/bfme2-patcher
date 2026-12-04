@@ -6,6 +6,7 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.interaction.collectIsHoveredAsState
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -19,6 +20,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.material.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -41,9 +43,15 @@ import androidx.compose.ui.graphics.ShaderBrush
 import androidx.compose.ui.graphics.TileMode
 import androidx.compose.ui.graphics.drawscope.inset
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.pointer.PointerIcon
 import androidx.compose.ui.input.pointer.pointerHoverIcon
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
@@ -69,6 +77,8 @@ private val menuFrameInsets = NinePatchInsets(
     bottom = 40,
 )
 private const val MENU_FRAME_PIXEL_SCALE = 2f
+
+private val menuOpenKeys = setOf(Key.Enter, Key.NumPadEnter, Key.Spacebar, Key.DirectionDown)
 
 @Composable
 fun GameMenuBar(
@@ -115,8 +125,12 @@ class GameMenuBarScope internal constructor(
     ) {
 
         var expanded by remember { mutableStateOf(false) }
+        // a popup that takes the focus swallows the click on another menu title, so only keyboard users get one
+        var openedWithKeyboard by remember { mutableStateOf(false) }
         val interactionSource = remember { MutableInteractionSource() }
         val hovered by interactionSource.collectIsHoveredAsState()
+        val focused by interactionSource.collectIsFocusedAsState()
+        val focusVisible = isFocusVisible(focused)
         val menuScope = remember(tint) { GameMenuScope(tint, onDismiss = { expanded = false }) }
 
         HoverSoundEffect(hovered = hovered)
@@ -124,13 +138,27 @@ class GameMenuBarScope internal constructor(
         Box {
             Text(
                 text = text.uppercase(),
-                style = menuTextStyle(tint, enabled = true, highlighted = hovered || expanded),
+                style = menuTextStyle(tint, enabled = true, highlighted = hovered || expanded || focusVisible),
                 modifier = Modifier
                     .pointerHoverIcon(PointerIcon.Hand)
+                    .onPreviewKeyEvent { event ->
+                        when {
+                            event.type == KeyEventType.KeyDown && event.key in menuOpenKeys -> {
+                                openedWithKeyboard = true
+                                expanded = !expanded
+                                true
+                            }
+
+                            else -> false
+                        }
+                    }
                     .clickable(
                         interactionSource = interactionSource,
                         indication = null,
-                        onClick = { expanded = !expanded },
+                        onClick = {
+                            openedWithKeyboard = false
+                            expanded = !expanded
+                        },
                     )
                     .padding(horizontal = 10.dp, vertical = 8.dp),
             )
@@ -144,7 +172,7 @@ class GameMenuBarScope internal constructor(
                             expanded = false
                         }
                     },
-                    properties = PopupProperties(focusable = false),
+                    properties = PopupProperties(focusable = openedWithKeyboard),
                 ) {
                     GameMenuPanel(tint = tint) {
                         menuScope.content()
@@ -189,6 +217,7 @@ class GameMenuScope internal constructor(
     ) {
         GameMenuRow(
             enabled = enabled,
+            checked = checked,
             onClick = { onCheckedChange(!checked) },
         ) {
             GameCheckbox(checked = checked, tint = tint, enabled = enabled)
@@ -250,13 +279,16 @@ class GameMenuScope internal constructor(
     private fun GameMenuRow(
         enabled: Boolean,
         onClick: () -> Unit,
+        checked: Boolean? = null,
         content: @Composable RowScope.() -> Unit,
     ) {
 
         val interactionSource = remember { MutableInteractionSource() }
         val hovered by interactionSource.collectIsHoveredAsState()
+        val focused by interactionSource.collectIsFocusedAsState()
+        val focusVisible = isFocusVisible(focused)
         val highlightAlpha by animateFloatAsState(
-            targetValue = if (hovered && enabled) 1f else 0f,
+            targetValue = if ((hovered || focusVisible) && enabled) 1f else 0f,
             animationSpec = tween(durationMillis = 120),
         )
 
@@ -273,11 +305,25 @@ class GameMenuScope internal constructor(
                         false -> Modifier
                     }
                 )
-                .clickable(
-                    enabled = enabled,
-                    interactionSource = interactionSource,
-                    indication = null,
-                    onClick = onClick,
+                .then(
+                    when (checked) {
+                        null -> Modifier.clickable(
+                            enabled = enabled,
+                            interactionSource = interactionSource,
+                            indication = null,
+                            role = Role.Button,
+                            onClick = onClick,
+                        )
+
+                        else -> Modifier.toggleable(
+                            value = checked,
+                            enabled = enabled,
+                            interactionSource = interactionSource,
+                            indication = null,
+                            role = Role.Checkbox,
+                            onValueChange = { onClick() },
+                        )
+                    }
                 )
                 .padding(horizontal = 12.dp, vertical = 6.dp),
             content = content,

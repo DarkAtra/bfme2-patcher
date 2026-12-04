@@ -23,6 +23,9 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 
 private val closeHoverColor = Color(0xFFC42B1C)
@@ -39,6 +42,7 @@ fun WindowControls(
         modifier = Modifier.padding(end = 6.dp),
     ) {
         WindowControlButton(
+            label = "Minimize",
             tint = tint,
             hoverColor = tint.copy(alpha = 0.3f),
             onClick = onMinimize,
@@ -47,6 +51,7 @@ fun WindowControls(
             drawLine(color, Offset(0f, y), Offset(size.width, y), strokeWidth = 1.5.dp.toPx(), cap = StrokeCap.Round)
         }
         WindowControlButton(
+            label = "Close",
             tint = tint,
             hoverColor = closeHoverColor,
             onClick = onClose,
@@ -60,6 +65,7 @@ fun WindowControls(
 
 @Composable
 private fun WindowControlButton(
+    label: String,
     tint: Color,
     hoverColor: Color,
     onClick: () -> Unit,
@@ -83,8 +89,12 @@ private fun WindowControlButton(
             .clickable(
                 interactionSource = interactionSource,
                 indication = null,
+                role = Role.Button,
                 onClick = onClick,
-            ),
+            )
+            .semantics {
+                contentDescription = label
+            },
     ) {
         Canvas(modifier = Modifier.size(10.dp)) {
             icon(iconColor)

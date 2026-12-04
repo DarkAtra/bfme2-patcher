@@ -37,16 +37,15 @@ internal object HoverSound {
         if (volume <= 0f) {
             return@withContext
         }
-        val clip = mutex.withLock {
-            val clips = clips ?: load() ?: return@withLock null
+        mutex.withLock {
+            val clips = clips ?: load() ?: return@withLock
             val clip = clips.firstOrNull { !it.isRunning } ?: clips[nextClip]
             nextClip = (clips.indexOf(clip) + 1) % clips.size
-            clip
-        } ?: return@withContext
-        clip.stop()
-        clip.setVolume(volume)
-        clip.framePosition = 0
-        clip.start()
+            clip.stop()
+            clip.setVolume(volume)
+            clip.framePosition = 0
+            clip.start()
+        }
     }
 
     private suspend fun load(): List<Clip>? {

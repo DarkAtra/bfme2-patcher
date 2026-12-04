@@ -16,6 +16,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.window.ApplicationScope
 import androidx.compose.ui.window.WindowScope
 import de.darkatra.bfme2.UpdaterContext
+import de.darkatra.bfme2.game.Game
+import de.darkatra.bfme2.game.OptionFileService
 import de.darkatra.bfme2.patch.Feature
 import de.darkatra.bfme2.patch.PatchService
 import de.darkatra.bfme2.selfupdate.SelfUpdateService
@@ -32,6 +34,7 @@ import de.darkatra.bfme2.updater.generated.resources.splash2_1920x1080
 import de.darkatra.bfme2.updater.generated.resources.splash8_2560x1600
 import de.darkatra.bfme2.util.GameUtils
 import kotlinx.coroutines.launch
+import kotlin.io.path.notExists
 import kotlin.time.Duration.Companion.seconds
 
 private val imagePaths = arrayOf(
@@ -60,6 +63,7 @@ fun UpdaterView(
     val state by updaterModel.state.collectAsState()
 
     val [isSelfUpdateDialogVisible, setSelfUpdateDialogVisible] = remember { mutableStateOf(false) }
+    val [isStartupFixSuggestionVisible, setStartupFixSuggestionVisible] = remember { mutableStateOf(false) }
 
     fun performSelfUpdate() {
         updaterModel.setSelfUpdateInProgress(true)
@@ -127,6 +131,10 @@ fun UpdaterView(
                         modifier = Modifier.weight(1f),
                         tint = tint,
                         onClick = {
+                            // the game does not start without an options.ini, even when it is patched correctly
+                            if (OptionFileService.getOptionsFile(Game.BFME2EP1).notExists()) {
+                                setStartupFixSuggestionVisible(true)
+                            }
                             updaterModel.setPatchInProgress(true)
                             patchScope.launch {
                                 try {
@@ -222,6 +230,30 @@ fun UpdaterView(
 
                     else -> Unit
                 }
+            }
+
+            if (isStartupFixSuggestionVisible) {
+                ConfirmationDialog(
+                    title = "Startup Fix",
+                    text = "${Game.BFME2EP1.displayName} has no options.ini yet and will not start without one. Do you want to apply the startup fix now?",
+                    tint = tint,
+                    onConfirm = {
+                        setStartupFixSuggestionVisible(false)
+                        try {
+                            OptionFileService.writeDefaultOptionsFile(Game.BFME2EP1)
+                        } catch (e: Exception) {
+                            updaterModel.setErrorDetails(
+                                ErrorDetails(
+                                    message = "An unexpected error occurred applying the startup fix: ${e.message}",
+                                    cause = e
+                                )
+                            )
+                        }
+                    },
+                    onDismiss = {
+                        setStartupFixSuggestionVisible(false)
+                    }
+                )
             }
 
             val errorDetails = state.errorDetails

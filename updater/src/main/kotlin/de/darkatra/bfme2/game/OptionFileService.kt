@@ -1,10 +1,26 @@
 package de.darkatra.bfme2.game
 
+import de.darkatra.bfme2.UpdaterContext
 import java.nio.file.Path
 import java.util.Hashtable
+import kotlin.io.path.createDirectories
 import kotlin.io.path.outputStream
 
 object OptionFileService {
+
+    fun getOptionsFile(game: Game): Path {
+        val gameUserDirectory = when (game) {
+            Game.BFME2 -> UpdaterContext.context.getBfme2UserDir()
+            Game.BFME2EP1 -> UpdaterContext.context.getRotwkUserDir()
+        }
+        return gameUserDirectory.resolve("options.ini")
+    }
+
+    fun writeDefaultOptionsFile(game: Game) {
+        val optionsFile = getOptionsFile(game)
+        optionsFile.parent.createDirectories()
+        writeOptionsFile(optionsFile, buildDefaultOptions())
+    }
 
     fun writeOptionsFile(path: Path, options: Hashtable<String, Any>) {
 

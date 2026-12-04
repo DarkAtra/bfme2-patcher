@@ -17,7 +17,6 @@ import androidx.compose.ui.window.rememberWindowState
 import de.darkatra.bfme2.ui.RoundedWindowFrame
 import de.darkatra.bfme2.ui.UpdaterModel
 import de.darkatra.bfme2.ui.UpdaterView
-import de.darkatra.bfme2.ui.roundedWindowSize
 import de.darkatra.bfme2.updater.generated.resources.Res
 import de.darkatra.bfme2.updater.generated.resources.icon
 import org.jetbrains.compose.resources.painterResource
@@ -31,7 +30,7 @@ object UpdaterApplication {
 
         val windowState = rememberWindowState(
             position = WindowPosition(alignment = Alignment.Center),
-            size = roundedWindowSize(DpSize(800.dp, 600.dp))
+            size = DpSize(800.dp, 600.dp)
         )
 
         if (state.trayIconEnabled) {

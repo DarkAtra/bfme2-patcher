@@ -30,7 +30,7 @@ fun BoxScope.UpdaterViewLayout(
 
         menuBarSlot()
 
-        Box(modifier = Modifier.align(Alignment.End).padding(end = 4.dp)) {
+        Box(modifier = Modifier.align(Alignment.End).padding(end = 6.dp)) {
             statusSlot()
         }
     }
