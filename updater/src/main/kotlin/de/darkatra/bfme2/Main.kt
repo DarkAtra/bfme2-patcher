@@ -54,7 +54,7 @@ private fun appMain(args: Array<String>) {
 
     NativeImageUtils.setupNativeImageEnvironmentIfNecessary()
 
-    UpdaterApplication.applyLookAndFeel()
+    setSystemLookAndFeel()
 
     if (!UpdaterContext.context.isValid()) {
         LOGGER.info("Updater context is invalid.")
@@ -104,8 +104,6 @@ private fun appMain(args: Array<String>) {
 
     SelfUpdateService.updateLinkLocationIfNecessary()
     SelfUpdateService.performCleanup()
-
-    setSystemLookAndFeel()
 
     UpdaterApplication.start()
 }

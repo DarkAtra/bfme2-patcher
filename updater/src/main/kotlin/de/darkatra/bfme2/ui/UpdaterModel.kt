@@ -41,7 +41,7 @@ class UpdaterModel : PatchProgressListener {
     val state: StateFlow<State> = _state.asStateFlow()
 
     override suspend fun onPatchStarted() = withContext(Dispatchers.Main.immediate) {
-        setProgress(INDETERMINATE_PROGRESS, "Downloading patchlist...")
+        setProgress(INDETERMINATE_PROGRESS, "Downloading patch list...")
     }
 
     override suspend fun onRequirementsNotMet() = withContext(Dispatchers.Main.immediate) {

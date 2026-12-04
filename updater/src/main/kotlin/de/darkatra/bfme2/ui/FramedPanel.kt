@@ -144,7 +144,7 @@ private fun Modifier.frame(
         val titlePadding = PLAQUE_TEXT_PADDING_PX * scale
         val titleLayout = title?.let {
             textMeasurer.measure(
-            text = it.uppercase(),
+                text = it.uppercase(),
                 style = titleStyle,
                 overflow = TextOverflow.Ellipsis,
                 maxLines = 1,

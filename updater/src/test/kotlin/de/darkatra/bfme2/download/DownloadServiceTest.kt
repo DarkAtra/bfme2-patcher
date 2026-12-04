@@ -155,9 +155,9 @@ internal class DownloadServiceTest {
             src = URI.create("http://localhost:$port/test.json").toURL(),
             dest = tempFile,
             compression = Compression.GZIP,
-            progressListener = { progress ->
-                diskByteCount += progress.countDisk
-                networkByteCount += progress.countNetwork
+            progressListener = { (countNetwork, countDisk) ->
+                diskByteCount += countDisk
+                networkByteCount += countNetwork
             }
         )
 

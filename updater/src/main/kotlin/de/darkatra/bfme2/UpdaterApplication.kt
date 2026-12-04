@@ -21,18 +21,8 @@ import de.darkatra.bfme2.ui.roundedWindowSize
 import de.darkatra.bfme2.updater.generated.resources.Res
 import de.darkatra.bfme2.updater.generated.resources.icon
 import org.jetbrains.compose.resources.painterResource
-import org.jetbrains.skiko.setSystemLookAndFeel
-import java.awt.Color.WHITE
-import javax.swing.UIManager
-import javax.swing.border.LineBorder
 
 object UpdaterApplication {
-
-    fun applyLookAndFeel() {
-        setSystemLookAndFeel()
-        UIManager.put("MenuBar.border", LineBorder(WHITE, 0))
-        UIManager.put("PopupMenu.border", LineBorder(WHITE, 0))
-    }
 
     fun start() = application {
 

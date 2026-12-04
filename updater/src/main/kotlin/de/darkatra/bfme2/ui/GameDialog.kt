@@ -47,7 +47,7 @@ fun GameDialog(
         ),
     ) {
         val appearance = remember { Animatable(0f) }
-        val windowFrame = LocalWindowFrame.current
+        val [windowMargin, windowCornerRadius] = LocalWindowFrame.current
 
         LaunchedEffect(Unit) {
             appearance.animateTo(1f, tween(durationMillis = 180))
@@ -59,12 +59,12 @@ fun GameDialog(
             modifier = Modifier
                 .fillMaxSize()
                 .drawBehind {
-                    val margin = windowFrame.margin.toPx()
+                    val margin = windowMargin.toPx()
                     drawRoundRect(
                         color = dialogScrimColor,
                         topLeft = Offset(margin, margin),
                         size = Size(size.width - 2 * margin, size.height - 2 * margin),
-                        cornerRadius = CornerRadius(windowFrame.cornerRadius.toPx()),
+                        cornerRadius = CornerRadius(windowCornerRadius.toPx()),
                         alpha = appearance.value,
                     )
                 },

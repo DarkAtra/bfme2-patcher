@@ -11,5 +11,5 @@ data class PersistentState(
     val modEnabled: Boolean = true,
     val trayIconEnabled: Boolean = false,
     val debugModeEnabled: Boolean = false,
-    val soundVolume: Float = 1f
+    val soundVolume: Float = 1f,
 )

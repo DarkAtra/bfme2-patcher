@@ -59,7 +59,7 @@ fun UpdaterView(
     val patchScope = rememberCoroutineScope()
     val state by updaterModel.state.collectAsState()
 
-    val (isSelfUpdateDialogVisible, setSelfUpdateDialogVisible) = remember { mutableStateOf(false) }
+    val [isSelfUpdateDialogVisible, setSelfUpdateDialogVisible] = remember { mutableStateOf(false) }
 
     fun performSelfUpdate() {
         updaterModel.setSelfUpdateInProgress(true)

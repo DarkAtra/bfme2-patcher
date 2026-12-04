@@ -1,11 +1,15 @@
 package de.darkatra.bfme2.ui
 
-import androidx.compose.animation.Crossfade
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.fillMaxSize
@@ -52,7 +56,7 @@ fun FadingBackground(
         "images must not be empty"
     }
 
-    val (currentImage, setCurrentImage) = remember {
+    val [currentImage, setCurrentImage] = remember {
         mutableStateOf(
             when (randomizeStartingImage) {
                 true -> Random.nextInt(images.size)
@@ -60,20 +64,25 @@ fun FadingBackground(
             }
         )
     }
-    val backgroundImage = images[currentImage]
+    val [targetImage, targetAccentColor] = images[currentImage]
     val accentColor by animateColorAsState(
-        targetValue = backgroundImage.accentColor,
+        targetValue = targetAccentColor,
         animationSpec = tween(
             durationMillis = transitionDuration.inWholeMilliseconds.toInt()
         ),
     )
 
-    Box(modifier = Modifier.fillMaxSize()) {
-        Crossfade(
-            targetState = backgroundImage.image,
-            animationSpec = tween(
-                durationMillis = transitionDuration.inWholeMilliseconds.toInt()
-            )
+    // the window is transparent: the outgoing image stays opaque below the incoming one, and black covers frames without an image
+    Box(modifier = Modifier.fillMaxSize().background(Color.Black)) {
+        AnimatedContent(
+            targetState = targetImage,
+            transitionSpec = {
+                fadeIn(
+                    animationSpec = tween(
+                        durationMillis = transitionDuration.inWholeMilliseconds.toInt()
+                    )
+                ) togetherWith ExitTransition.KeepUntilTransitionsFinished
+            },
         ) { image ->
             val zoom = remember { Animatable(1f) }
 

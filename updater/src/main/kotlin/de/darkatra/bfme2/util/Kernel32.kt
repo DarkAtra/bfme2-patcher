@@ -10,9 +10,11 @@ interface Kernel32 : com.sun.jna.platform.win32.Kernel32 {
     /**
      * See: https://learn.microsoft.com/en-us/windows/win32/api/debugapi/nf-debugapi-debugactiveprocessstop
      *
+     * ```c
      * BOOL DebugActiveProcessStop(
      *   [in] DWORD dwProcessId
      * );
+     * ```
      */
     @Suppress("FunctionName")
     fun DebugActiveProcessStop(
@@ -22,9 +24,11 @@ interface Kernel32 : com.sun.jna.platform.win32.Kernel32 {
     /**
      * See: https://learn.microsoft.com/en-us/windows/win32/api/processthreadsapi/nf-processthreadsapi-resumethread
      *
+     * ```c
      * DWORD ResumeThread(
      *   [in] HANDLE hThread
      * );
+     * ```
      */
     @Suppress("FunctionName")
     fun ResumeThread(

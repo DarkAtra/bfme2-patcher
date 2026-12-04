@@ -5,6 +5,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.compositionLocalOf
 import de.darkatra.bfme2.LOGGER
 import de.darkatra.bfme2.updater.generated.resources.Res
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -52,21 +53,27 @@ internal object HoverSound {
         if (unavailable) {
             return null
         }
-        return runCatching {
-            AudioSystem.getAudioInputStream(ByteArrayInputStream(Res.readBytes(HOVER_SOUND_PATH))).use { stream ->
-                val data = stream.readAllBytes()
-                scale16BitPcm(data, HOVER_SOUND_VOLUME)
-                List(HOVER_SOUND_VOICES) {
-                    AudioSystem.getClip().apply {
-                        open(stream.format, data, 0, data.size)
+        return try {
+            val bytes = Res.readBytes(HOVER_SOUND_PATH)
+            withContext(Dispatchers.IO) {
+                AudioSystem.getAudioInputStream(ByteArrayInputStream(bytes)).use { stream ->
+                    val data = stream.readAllBytes()
+                    scale16BitPcm(data, HOVER_SOUND_VOLUME)
+                    List(HOVER_SOUND_VOICES) {
+                        AudioSystem.getClip().apply {
+                            open(stream.format, data, 0, data.size)
+                        }
                     }
                 }
+            }.also {
+                clips = it
             }
-        }.onFailure { e ->
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
             unavailable = true
             LOGGER.log(Level.WARNING, "Could not load the hover sound: ${e.message}", e)
-        }.getOrNull().also {
-            clips = it
+            null
         }
     }
 

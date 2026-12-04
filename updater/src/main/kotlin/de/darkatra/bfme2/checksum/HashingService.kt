@@ -5,7 +5,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 import java.io.InputStream
-import java.net.URL
 import java.nio.file.Path
 import java.security.MessageDigest
 import java.time.Instant
@@ -23,10 +22,6 @@ object HashingService {
             error("File is not a regular file: ${path.pathString}")
         }
         return@withContext calculateSha3Checksum(path.inputStream())
-    }
-
-    suspend fun calculateSha3Checksum(url: URL): String = withContext(Dispatchers.IO) {
-        return@withContext calculateSha3Checksum(url.openStream())
     }
 
     private suspend fun calculateSha3Checksum(inputStream: InputStream): String = withContext(Dispatchers.IO) {

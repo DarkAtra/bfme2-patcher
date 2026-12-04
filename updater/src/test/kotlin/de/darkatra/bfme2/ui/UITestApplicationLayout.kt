@@ -47,7 +47,7 @@ internal val componentContainerSizes = listOf(
     ComponentContainerSize("Large", 640.dp),
 )
 
-internal val tint = Color(0xFF587FD0)
+private val sampleTint = Color(0xFF587FD0)
 
 @Composable
 fun UITestApplicationLayout() {
@@ -109,7 +109,7 @@ private fun ContentSizedContainerSection() {
         Surface(color = Color(0xffdddddd)) {
             NinePatchButton(
                 onClick = {},
-                tint = tint,
+                tint = sampleTint,
             ) {
                 Text("Content-sized NinePatchButton")
             }
@@ -150,10 +150,10 @@ private fun ContainerSizesSection() {
             modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
             horizontalArrangement = Arrangement.spacedBy(16.dp),
         ) {
-            componentContainerSizes.forEach { size ->
+            componentContainerSizes.forEach { (label, width) ->
                 ComponentContainer(
-                    label = "${size.label} (${size.width.value.roundToInt()} dp)",
-                    modifier = Modifier.width(size.width),
+                    label = "$label (${width.value.roundToInt()} dp)",
+                    modifier = Modifier.width(width),
                 )
             }
         }
@@ -175,7 +175,7 @@ private fun GameComponentsSection() {
                 .padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
-            GameMenuBar(tint = tint) {
+            GameMenuBar(tint = sampleTint) {
                 Menu(text = "GameMenu") {
                     CheckboxItem(text = "CheckboxItem", checked = checked, onCheckedChange = { checked = it })
                     Item(text = "Item", onClick = {})
@@ -186,16 +186,16 @@ private fun GameComponentsSection() {
                 horizontalArrangement = Arrangement.spacedBy(16.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Spinner(tint = tint)
-                GameCheckbox(checked = checked, tint = tint)
-                GameCheckbox(checked = !checked, tint = tint, enabled = false)
+                Spinner(tint = sampleTint)
+                GameCheckbox(checked = checked, tint = sampleTint)
+                GameCheckbox(checked = !checked, tint = sampleTint, enabled = false)
             }
             FramedPanel(
-                tint = tint,
+                tint = sampleTint,
                 title = "FramedPanel",
                 modifier = Modifier.width(520.dp),
             ) {
-                Text(text = "Framed panel content", style = panelTextStyle(tint))
+                Text(text = "Framed panel content", style = panelTextStyle(sampleTint))
             }
         }
     }
@@ -256,14 +256,14 @@ private fun ComponentSample(modifier: Modifier = Modifier) {
     ) {
         NinePatchButton(
             onClick = {},
-            tint = tint,
+            tint = sampleTint,
             modifier = Modifier.fillMaxWidth(),
         ) {
             Text("NinePatchButton")
         }
         ProgressBar(
             progress = 0.65f,
-            tint = tint,
+            tint = sampleTint,
             text = "ProgressBar 65%",
         )
     }

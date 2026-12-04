@@ -33,9 +33,9 @@ fun Toolbar(
     val state by updaterModel.state.collectAsState()
     val soundPreviewScope = rememberCoroutineScope()
 
-    val (gameToFix, setGameToFix) = remember { mutableStateOf<Game?>(null) }
-    val (isFixConfirmationDialogVisible, setFixConfirmationDialogVisible) = remember { mutableStateOf(false) }
-    val (isFixSuccessDialogVisible, setFixSuccessDialogVisible) = remember { mutableStateOf(false) }
+    val [gameToFix, setGameToFix] = remember { mutableStateOf<Game?>(null) }
+    val [isFixConfirmationDialogVisible, setFixConfirmationDialogVisible] = remember { mutableStateOf(false) }
+    val [isFixSuccessDialogVisible, setFixSuccessDialogVisible] = remember { mutableStateOf(false) }
 
     fun fixGame(gameToFix: Game, force: Boolean = false) {
 
