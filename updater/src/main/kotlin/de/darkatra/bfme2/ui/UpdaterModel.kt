@@ -34,13 +34,14 @@ class UpdaterModel : PatchProgressListener {
                 trayIconEnabled = it.trayIconEnabled,
                 hookEnabled = hostOs == OS.Windows && RegistryService.hasExpansionDebugger(),
                 debugModeEnabled = it.debugModeEnabled,
+                soundVolume = it.soundVolume.coerceIn(0f, 1f),
             )
         )
     }
     val state: StateFlow<State> = _state.asStateFlow()
 
     override suspend fun onPatchStarted() = withContext(Dispatchers.Main.immediate) {
-        setProgress(INDETERMINATE_PROGRESS, "Downloading patchlist...")
+        setProgress(INDETERMINATE_PROGRESS, "Downloading patch list...")
     }
 
     override suspend fun onRequirementsNotMet() = withContext(Dispatchers.Main.immediate) {
@@ -154,6 +155,11 @@ class UpdaterModel : PatchProgressListener {
         updatePersistentState()
     }
 
+    fun setSoundVolume(soundVolume: Float) {
+        _state.update { it.copy(soundVolume = soundVolume.coerceIn(0f, 1f)) }
+        updatePersistentState()
+    }
+
     private fun configureLogLevel(debugModeEnabled: Boolean) {
         LOGGER.level = when {
             debugModeEnabled -> Level.FINE
@@ -170,7 +176,8 @@ class UpdaterModel : PatchProgressListener {
                 patch202Enabled = _state.value.patch202Enabled,
                 modEnabled = _state.value.modEnabled,
                 trayIconEnabled = _state.value.trayIconEnabled,
-                debugModeEnabled = _state.value.debugModeEnabled
+                debugModeEnabled = _state.value.debugModeEnabled,
+                soundVolume = _state.value.soundVolume
             )
         )
     }
@@ -199,6 +206,7 @@ class UpdaterModel : PatchProgressListener {
         val trayIconEnabled: Boolean = false,
         val hookEnabled: Boolean = false,
         val debugModeEnabled: Boolean = false,
+        val soundVolume: Float = 1f,
     ) {
 
         enum class SelfUpdateState {

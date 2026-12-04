@@ -15,7 +15,9 @@ plugins {
 }
 
 dependencies {
-    implementation(compose.desktop.currentOs)
+    implementation(libs.compose.ui)
+    implementation(libs.compose.foundation)
+    implementation(libs.compose.material)
     implementation(libs.compose.resources)
     implementation(libs.coroutines.core)
     implementation(libs.coroutines.swing)

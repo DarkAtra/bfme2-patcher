@@ -14,23 +14,14 @@ import androidx.compose.ui.window.Window
 import androidx.compose.ui.window.WindowPosition
 import androidx.compose.ui.window.application
 import androidx.compose.ui.window.rememberWindowState
+import de.darkatra.bfme2.ui.RoundedWindowFrame
 import de.darkatra.bfme2.ui.UpdaterModel
 import de.darkatra.bfme2.ui.UpdaterView
 import de.darkatra.bfme2.updater.generated.resources.Res
 import de.darkatra.bfme2.updater.generated.resources.icon
 import org.jetbrains.compose.resources.painterResource
-import org.jetbrains.skiko.setSystemLookAndFeel
-import java.awt.Color.WHITE
-import javax.swing.UIManager
-import javax.swing.border.LineBorder
 
 object UpdaterApplication {
-
-    fun applyLookAndFeel() {
-        setSystemLookAndFeel()
-        UIManager.put("MenuBar.border", LineBorder(WHITE, 0))
-        UIManager.put("PopupMenu.border", LineBorder(WHITE, 0))
-    }
 
     fun start() = application {
 
@@ -54,6 +45,14 @@ object UpdaterApplication {
             )
         }
 
+        fun closeWindow() {
+            if (state.trayIconEnabled) {
+                updaterModel.setVisible(false)
+            } else {
+                exitApplication()
+            }
+        }
+
         MaterialTheme(
             colors = lightColors(
                 primary = Color.White,
@@ -66,22 +65,22 @@ object UpdaterApplication {
                 title = UpdaterContext.APPLICATION_NAME,
                 icon = painterResource(Res.drawable.icon),
                 resizable = false,
+                undecorated = true,
+                transparent = true,
                 state = windowState,
-                onCloseRequest = {
-                    if (state.trayIconEnabled) {
-                        updaterModel.setVisible(false)
-                    } else {
-                        exitApplication()
-                    }
-                },
+                onCloseRequest = ::closeWindow,
                 visible = !state.trayIconEnabled || state.isVisible
             ) {
 
-                UpdaterView(
-                    updaterModel = updaterModel,
-                    applicationScope = this@application,
-                    frameWindowScope = this@Window
-                )
+                RoundedWindowFrame {
+                    UpdaterView(
+                        updaterModel = updaterModel,
+                        applicationScope = this@application,
+                        windowScope = this,
+                        onMinimize = { windowState.isMinimized = true },
+                        onClose = ::closeWindow
+                    )
+                }
             }
         }
     }

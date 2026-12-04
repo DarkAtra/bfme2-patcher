@@ -91,10 +91,10 @@ object PatchService {
             backupExistingFileIfRequired(packet)
 
             val dest = Path.of(packet.dest)
-            DownloadService.download(URI.create(packet.src).toURL(), dest, packet.compression) { downloadProgress ->
+            DownloadService.download(URI.create(packet.src).toURL(), dest, packet.compression) { (countNetwork, countDisk) ->
 
-                currentNetwork += downloadProgress.countNetwork
-                currentDisk += downloadProgress.countDisk
+                currentNetwork += countNetwork
+                currentDisk += countDisk
 
                 launch(Dispatchers.Main.immediate) {
                     progressListener?.onPatchProgress(

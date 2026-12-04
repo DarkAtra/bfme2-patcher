@@ -41,7 +41,7 @@ object DownloadService {
 
         ensureActive()
 
-        val (diskInputStream, networkInputStream) = getDownloadStream(src, compression)
+        val [diskInputStream, networkInputStream] = getDownloadStream(src, compression)
         diskInputStream.use { downloadStream ->
             dest.outputStream().use { fileOutputStream ->
 

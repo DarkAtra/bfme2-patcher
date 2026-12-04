@@ -1,35 +1,22 @@
 package de.darkatra.bfme2.ui
 
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.material.AlertDialog
-import androidx.compose.material.Button
-import androidx.compose.material.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 
 @Composable
 fun ConfirmationDialog(
     title: String,
     text: String,
+    tint: Color,
     onConfirm: () -> Unit,
     onDismiss: () -> Unit
-) = AlertDialog(
-    onDismissRequest = {},
-    title = {
-        Text(text = title)
-    },
-    text = {
-        Text(text = text)
-    },
-    confirmButton = {
-        Button(onClick = onConfirm) {
-            Text(text = "Yes")
-        }
-    },
-    dismissButton = {
-        Button(onClick = onDismiss) {
-            Text(text = "No")
-        }
-    },
-    modifier = Modifier.fillMaxWidth(0.6f)
-)
+) {
+    GameDialog(
+        title = title,
+        text = text,
+        tint = tint,
+    ) {
+        GameDialogButton(text = "Yes", tint = tint, onClick = onConfirm)
+        GameDialogButton(text = "No", tint = tint, onClick = onDismiss)
+    }
+}
