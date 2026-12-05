@@ -3,6 +3,7 @@ package de.darkatra.bfme2.ui
 import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
@@ -12,6 +13,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
@@ -30,6 +32,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
@@ -166,7 +170,7 @@ private fun GameComponentsSection() {
 
     TestSection(
         title = "Game components",
-        description = "Menu bar, checkboxes, spinner and framed panel on a dark background.",
+        description = "Menu bar, checkboxes, spinners (the large one over a centre crosshair) and framed panel on a dark background.",
     ) {
         Column(
             modifier = Modifier
@@ -189,6 +193,18 @@ private fun GameComponentsSection() {
                 Spinner(tint = sampleTint)
                 GameCheckbox(checked = checked, tint = sampleTint)
                 GameCheckbox(checked = !checked, tint = sampleTint, enabled = false)
+            }
+            Box(
+                contentAlignment = Alignment.Center,
+                modifier = Modifier
+                    .size(160.dp)
+                    .drawBehind {
+                        val crosshairColor = Color.Red.copy(alpha = 0.6f)
+                        drawLine(crosshairColor, Offset(size.width / 2, 0f), Offset(size.width / 2, size.height))
+                        drawLine(crosshairColor, Offset(0f, size.height / 2), Offset(size.width, size.height / 2))
+                    },
+            ) {
+                Spinner(tint = sampleTint, modifier = Modifier.size(128.dp))
             }
             FramedPanel(
                 tint = sampleTint,
