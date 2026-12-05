@@ -18,6 +18,9 @@ fun main(args: Array<String>) {
 
     Locale.setDefault(Locale.ENGLISH)
 
+    // macOS names the application menu after the main class unless the name is set before AWT starts
+    System.setProperty("apple.awt.application.name", UpdaterContext.APPLICATION_NAME)
+
     if ("--filelog" in args || SelfUpdateService.isInCorrectLocation()) {
         LOGGER.addHandler(
             FileHandler(
