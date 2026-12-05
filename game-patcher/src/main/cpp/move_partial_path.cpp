@@ -23,9 +23,10 @@
 // same goal through the state's own computePath (vtable + 0x44, as the update's re-plan does) and the state goes on (STATE_CONTINUE,
 // 0x00749338), unless this is the second partial path in a row that ends no closer than the best step (a first one may be a detour
 // around a crowd; units that only shuffle in a crowd stop). The best distance only shrinks, so the chain ends. The record is written
-// when the request is queued (AI + 0x3B1, waiting for a path); a request the game delays because the last path is less than two
-// frames old is simply repeated on the next update. Everything else ends as before. The test reads only the game's state, and its
-// float comparisons are exact in the dll's SSE code, so it decides the same on every machine.
+// with the request. A request the game would delay because the AI's last path is less than two frames old (requestPath 0x00667ED1;
+// the AI then queues it itself five frames later, 0x0066987D, past this record) is not made: after a short partial path the unit
+// waits at its end and decides on a later update, so every request is queued at once. Everything else ends as before. The test reads
+// only the game's state, and its float comparisons are exact in the dll's SSE code, so it decides the same on every machine.
 
 using namespace patching;
 
@@ -39,6 +40,9 @@ namespace {
     constexpr uintptr_t ADJUSTS_DESTINATION = 0x00745B3F;
     // thiscall(ai update): the id of the AI's current state; keeps ecx
     constexpr uintptr_t CURRENT_STATE = 0x00660AC1;
+    constexpr uintptr_t GAME_LOGIC = 0x00DE412C;
+    // requestPath's test whether the AI's last path is recent enough to delay the request
+    constexpr uintptr_t REQUEST_DELAY_TEST = 0x00667F8A;
 
     constexpr BYTE FRESH = 0x7F;
     constexpr BYTE BEST_MASK = 0x7F;
@@ -48,12 +52,14 @@ namespace {
     constexpr uint32_t MOVE_TO_STATE = 1;
     constexpr float MIN_STEP = 10.0f;
     constexpr float GOAL_REACHED = 40.0f;
+    constexpr uint32_t REPATH_DELAY = 2;
 
+    constexpr size_t LOGIC_FRAME = 0x40;
     constexpr size_t STATE_GOAL = 0x20;
     constexpr size_t STATE_PROGRESS = 0x4A;
     constexpr size_t STATE_COMPUTE_PATH_SLOT = 0x44;
     constexpr size_t AI_PATH = 0x140;
-    constexpr size_t AI_WAITING_FOR_PATH = 0x3B1;
+    constexpr size_t AI_PATH_TIMESTAMP = 0x160;
     constexpr size_t AI_RETRY_PATH = 0x3C0;
     constexpr size_t PATH_FIRST_NODE = 0x04;
     constexpr size_t PATH_LAST_NODE = 0x08;
@@ -116,13 +122,15 @@ namespace {
         } else {
             next = best | NO_PROGRESS;
         }
+        const uint32_t frame = read<uint32_t>(*reinterpret_cast<const uint8_t *const *>(GAME_LOGIC), LOGIC_FRAME);
+        if (read<uint32_t>(ai, AI_PATH_TIMESTAMP) > frame - REPATH_DELAY) {
+            return true;
+        }
         const auto computePath = reinterpret_cast<uint8_t (__thiscall *)(uint8_t *)>(read<const uintptr_t *>(state, 0)[STATE_COMPUTE_PATH_SLOT / 4]);
         if (computePath(state) == 0) {
             return false;
         }
-        if (read<uint8_t>(ai, AI_WAITING_FOR_PATH) != 0) {
-            state[STATE_PROGRESS] = next;
-        }
+        state[STATE_PROGRESS] = next;
         return true;
     }
 }
@@ -163,9 +171,11 @@ bool applyMovePartialPath() {
     const BYTE progressClear[20] = {0x80, 0xB8, 0xC0, 0x03, 0x00, 0x00, 0x00, 0x8B, 0x7D, 0xF4, 0x8B, 0xF0, 0x75, 0x06, 0x8B, 0xC7,
                                   0xC6, 0x40, 0x4A, 0x00};
     set.expect(0x00748F21, progressClear);
-    // cmp byte [esi + 0x3B1], 0: the update's test of the AI's waiting flag
-    const BYTE waitingTest[7] = {0x80, 0xBE, 0xB1, 0x03, 0x00, 0x00, 0x00};
-    set.expect(0x00748ED5, waitingTest);
+    // mov eax, [TheGameLogic] / mov eax, [eax + 0x40] / dec eax / dec eax / cmp [ebx + 0x160], eax / jbe (queue now): requestPath
+    // delays the request while the AI's last path is newer than two frames
+    const BYTE requestDelay[18] = {0xA1, 0x2C, 0x41, 0xDE, 0x00, 0x8B, 0x40, 0x40, 0x48, 0x48, 0x39, 0x83, 0x60, 0x01, 0x00, 0x00, 0x76,
+                                   0x0F};
+    set.expect(REQUEST_DELAY_TEST, requestDelay);
     // mov eax, [edi] / mov ecx, edi / call [eax + 0x44]: the update's own re-plan through the state's computePath
     const BYTE computePathCall[7] = {0x8B, 0x07, 0x8B, 0xCF, 0xFF, 0x50, 0x44};
     set.expect(0x007491DC, computePathCall);
