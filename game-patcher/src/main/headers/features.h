@@ -160,6 +160,14 @@
 #define GAME_PATCHER_LIFE_DRAIN 1
 #endif
 
+#ifndef GAME_PATCHER_MULTI_BUILDING_SELECT
+#define GAME_PATCHER_MULTI_BUILDING_SELECT 1
+#endif
+
+#ifndef GAME_PATCHER_MULTI_BUILDING_COMMAND_BAR
+#define GAME_PATCHER_MULTI_BUILDING_COMMAND_BAR 1
+#endif
+
 #ifndef GAME_PATCHER_TOOLTIP_TIMERS
 #define GAME_PATCHER_TOOLTIP_TIMERS 1
 #endif
@@ -368,6 +376,16 @@ namespace features {
     // Life drain on every hit: a DrainLife weapon heals its owner when each hit lands, so delayed hits (DelayTime) and every tick
     // of damage over time drain too, not only the first tick (life_drain.cpp).
     constexpr bool LIFE_DRAIN = GAME_PATCHER_LIFE_DRAIN != 0;
+
+    // Multi-building selection: with only buildings of one kind selected, the key that selects the units of the selected kind (E)
+    // also selects the other buildings of that kind, and a unit queued or cancelled is queued or cancelled in each of them; heroes and
+    // revives stay with the first. Fortresses, camps, walls, gates, build plots and expansion pads are left out (multi_building_select.cpp).
+    constexpr bool MULTI_BUILDING_SELECT = GAME_PATCHER_MULTI_BUILDING_SELECT != 0;
+
+    // Multi-building command bar, with MULTI_BUILDING_SELECT: such a selection shows the command bar of its first building instead of
+    // the multi-select bar, which has none of their buttons. Not needed once the buildings' buttons are OK_FOR_MULTI_SELECT in the INI
+    // (multi_building_command_bar.cpp).
+    constexpr bool MULTI_BUILDING_COMMAND_BAR = GAME_PATCHER_MULTI_BUILDING_COMMAND_BAR != 0;
 
     // Tooltip timers: a button's tooltip ends with its ability's cooldown (or the time left), its unit's build time or its upgrade's
     // research time, formatted from the mod's TOOLTIP:Cooldown, TOOLTIP:CooldownRemaining, TOOLTIP:BuildTime and
