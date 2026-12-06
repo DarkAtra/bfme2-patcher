@@ -172,6 +172,14 @@
 #define GAME_PATCHER_LOBBY_DROPDOWNS_STAY_OPEN 1
 #endif
 
+#ifndef GAME_PATCHER_RANDOM_FACTION_POOL
+#define GAME_PATCHER_RANDOM_FACTION_POOL 1
+#endif
+
+#ifndef GAME_PATCHER_RANDOM_FACTION_POOL_PICKER
+#define GAME_PATCHER_RANDOM_FACTION_POOL_PICKER 1
+#endif
+
 #ifndef GAME_PATCHER_TOOLTIP_TIMERS
 #define GAME_PATCHER_TOOLTIP_TIMERS 1
 #endif
@@ -394,6 +402,14 @@ namespace features {
     // Lobby dropdowns stay open: in a LAN or online lobby an open dropdown no longer closes when another player changes their seat; the
     // lobby's refresh of every row reselects each box's row without closing it (lobby_dropdowns_stay_open.cpp).
     constexpr bool LOBBY_DROPDOWNS_STAY_OPEN = GAME_PATCHER_LOBBY_DROPDOWNS_STAY_OPEN != 0;
+
+    // Random faction pool: a lobby seat on Random may name the factions it draws from; the draw at the match's start keeps to them.
+    // Skirmish.ini keeps such a seat as Random, the pools go into the patcher's own file (random_faction_pool.cpp).
+    constexpr bool RANDOM_FACTION_POOL = GAME_PATCHER_RANDOM_FACTION_POOL != 0;
+
+    // Random faction pool picker, with RANDOM_FACTION_POOL: the lobby's commands and values for the movie's pool picker, and the
+    // lobby's windows held off the mouse and Escape while the picker is open (random_faction_pool_picker.cpp).
+    constexpr bool RANDOM_FACTION_POOL_PICKER = GAME_PATCHER_RANDOM_FACTION_POOL_PICKER != 0;
 
     // Tooltip timers: a button's tooltip ends with its ability's cooldown (or the time left), its unit's build time or its upgrade's
     // research time, formatted from the mod's TOOLTIP:Cooldown, TOOLTIP:CooldownRemaining, TOOLTIP:BuildTime and

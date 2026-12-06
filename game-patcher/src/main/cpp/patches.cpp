@@ -27,6 +27,8 @@
 #include "patch_set.h"
 #include "patches.h"
 #include "production_ids.h"
+#include "random_faction_pool.h"
+#include "random_faction_pool_picker.h"
 #include "render_scope_names.h"
 #include "health_bar_crash_fix.h"
 #include "heat_haze_squares.h"
@@ -123,6 +125,8 @@ size_t applyPatches(const wchar_t *(&failed)[MAX_FAILED_PATCHES]) {
     runPatch(features::MULTI_BUILDING_SELECT, L"Multi-building selection", applyMultiBuildingSelect, failed, count);
     runPatch(features::MULTI_BUILDING_COMMAND_BAR && features::MULTI_BUILDING_SELECT, L"Multi-building command bar", applyMultiBuildingCommandBar, failed, count);
     runPatch(features::LOBBY_DROPDOWNS_STAY_OPEN, L"Lobby dropdowns stay open", applyLobbyDropdownsStayOpen, failed, count);
+    runPatch(features::RANDOM_FACTION_POOL, L"Random faction pool", applyRandomFactionPool, failed, count);
+    runPatch(features::RANDOM_FACTION_POOL_PICKER && features::RANDOM_FACTION_POOL, L"Random faction pool picker", applyRandomFactionPoolPicker, failed, count);
     runPatch(features::TOOLTIP_TIMERS, L"Tooltip timers", applyTooltipTimers, failed, count);
     runPatch(features::NETWORK_CATCH_UP, L"Network catch-up", applyNetworkCatchUp, failed, count);
     runPatch(features::NETWORK_COMMAND_SEND, L"Network command send", applyNetworkCommandSend, failed, count);
