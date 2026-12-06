@@ -168,6 +168,10 @@
 #define GAME_PATCHER_MULTI_BUILDING_COMMAND_BAR 1
 #endif
 
+#ifndef GAME_PATCHER_LOBBY_DROPDOWNS_STAY_OPEN
+#define GAME_PATCHER_LOBBY_DROPDOWNS_STAY_OPEN 1
+#endif
+
 #ifndef GAME_PATCHER_TOOLTIP_TIMERS
 #define GAME_PATCHER_TOOLTIP_TIMERS 1
 #endif
@@ -386,6 +390,10 @@ namespace features {
     // the multi-select bar, which has none of their buttons. Not needed once the buildings' buttons are OK_FOR_MULTI_SELECT in the INI
     // (multi_building_command_bar.cpp).
     constexpr bool MULTI_BUILDING_COMMAND_BAR = GAME_PATCHER_MULTI_BUILDING_COMMAND_BAR != 0;
+
+    // Lobby dropdowns stay open: in a LAN or online lobby an open dropdown no longer closes when another player changes their seat; the
+    // lobby's refresh of every row reselects each box's row without closing it (lobby_dropdowns_stay_open.cpp).
+    constexpr bool LOBBY_DROPDOWNS_STAY_OPEN = GAME_PATCHER_LOBBY_DROPDOWNS_STAY_OPEN != 0;
 
     // Tooltip timers: a button's tooltip ends with its ability's cooldown (or the time left), its unit's build time or its upgrade's
     // research time, formatted from the mod's TOOLTIP:Cooldown, TOOLTIP:CooldownRemaining, TOOLTIP:BuildTime and

@@ -11,6 +11,7 @@
 #include "instrumentation/full_memory_dump.h"
 #include "instrumentation/headless.h"
 #include "instrumentation/instrumentation.h"
+#include "instrumentation/lobby_refresh_test.h"
 #include "instrumentation/logic_crc_log.h"
 #include "instrumentation/move_order_log.h"
 #include "instrumentation/move_test.h"
@@ -28,7 +29,8 @@
 // -headless) draws the harness's line on the screen. The logic CRC log (only with -logcrc) computes the logic's CRC every few
 // seconds, which costs a moment each time; the demand load log (only with -loadlog) writes a line for every asset loaded on demand;
 // the move order log (only with -movelog) follows the units of move orders through the pathfinder. The move test (only with -movetest
-// <scenario>) is a test aid: it gives the local player's battalions scripted move orders and ends the game when they are done.
+// <scenario>) is a test aid: it gives the local player's battalions scripted move orders and ends the game when they are done. The lobby
+// refresh test (only with -lobbyrefresh) is one too: it makes a game setup screen rebuild its rows once a second.
 // Their hooks sit on functions and call sites the patches leave alone. Without -debugmode none of this is applied.
 
 namespace {
@@ -95,5 +97,6 @@ void instrumentation::apply(const wchar_t *(&failed)[MAX_FAILED_PATCHES], size_t
     runPatch(hasArgument(L"-loadlog"), L"Demand load log", applyDemandLoadLog, failed, count);
     runPatch(hasArgument(L"-movelog"), L"Move order log", applyMoveOrderLog, failed, count);
     runPatch(hasArgument(L"-movetest"), L"Move test", applyMoveTest, failed, count);
+    runPatch(hasArgument(L"-lobbyrefresh"), L"Lobby refresh test", applyLobbyRefreshTest, failed, count);
     runPatch(!hasArgument(L"-headless"), L"Test banner", applyTestBanner, failed, count);
 }

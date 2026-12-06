@@ -35,6 +35,7 @@
 #include "hero_recruit_queue.h"
 #include "instrumentation/instrumentation.h"
 #include "life_drain.h"
+#include "lobby_dropdowns_stay_open.h"
 #include "multi_building_command_bar.h"
 #include "multi_building_select.h"
 #include "material_parameters.h"
@@ -121,6 +122,7 @@ size_t applyPatches(const wchar_t *(&failed)[MAX_FAILED_PATCHES]) {
     runPatch(features::LIFE_DRAIN, L"Life drain on every hit", applyLifeDrain, failed, count);
     runPatch(features::MULTI_BUILDING_SELECT, L"Multi-building selection", applyMultiBuildingSelect, failed, count);
     runPatch(features::MULTI_BUILDING_COMMAND_BAR && features::MULTI_BUILDING_SELECT, L"Multi-building command bar", applyMultiBuildingCommandBar, failed, count);
+    runPatch(features::LOBBY_DROPDOWNS_STAY_OPEN, L"Lobby dropdowns stay open", applyLobbyDropdownsStayOpen, failed, count);
     runPatch(features::TOOLTIP_TIMERS, L"Tooltip timers", applyTooltipTimers, failed, count);
     runPatch(features::NETWORK_CATCH_UP, L"Network catch-up", applyNetworkCatchUp, failed, count);
     runPatch(features::NETWORK_COMMAND_SEND, L"Network command send", applyNetworkCommandSend, failed, count);
