@@ -29,6 +29,12 @@
 // - The movie's panel blocks the lobby's windows the way the stock popups do, with _root.DisableComponents() while open and
 //   EnableComponents() when closed; without a path these only set and clear the engine's "no window input" flag (0x00DE8A04),
 //   so no window's enabled state changes.
+// - The movie runs no script every frame (clips looping over a frame script broke leaving a LAN game lobby about every second
+//   time: notes/25). Its buttons sync it after their command (_root.RandomPoolSync()); the patcher calls into it the way the
+//   stock SetReadyState (0x0084211D) does, through the engine's movie call (0x0062279C) on the level the screen's strategy names
+//   (vtable +0x58): _root.RandomPoolSeat("<seat>", "<RandomPoolSeat value>") when a seat's value changes, checked after the setup
+//   screen's update (0x00846A2C; its calls from the LAN 0x008493F9, skirmish 0x00928D56 and online 0x009AFDCD screens come
+//   through here) under the update's own condition, and _root.RandomPoolSync() after Escape closed the panel.
 // - Escape: the lobby screens take it in their key method, which leaves the screen: AptSkirmish 0x00929551 and AptLanLobby
 //   0x00847E55 (thiscall(message, key, state)), the online screens 0x009AFDEC (thiscall(window, message, key, state); in one
 //   state it hands Escape to the movie's EscapeKeyPressed). While the panel is open (only ever on the lobby that is up, which
@@ -75,10 +81,18 @@ namespace {
     // thiscall(screen, GameSlot *, int seat, bool), ret 0xC
     constexpr uintptr_t REDRAW_SEAT = 0x00843B4C;
     constexpr uintptr_t WAR_OF_THE_RING_IS_HISTORICAL = 0x00975942;
+    // thiscall(screen), the "something changed" bool
+    constexpr uintptr_t SETUP_UPDATE = 0x00846A2C;
+    constexpr uintptr_t SETUP_UPDATE_CALLS[3] = {0x008493F9, 0x00928D56, 0x009AFDCD};
+    // stdcall(int level, const char *name, int count, const char *arguments[5]), ret 0x20: calls _level<level>.<name>(arguments...)
+    constexpr uintptr_t MOVIE_CALL = 0x0062279C;
 
     constexpr int32_t SCREEN_GAME_INFO = 0x5C;
     constexpr int32_t SCREEN_STRATEGY = 0x58;
     constexpr int32_t STRATEGY_REQUEST_TEMPLATE = 0x28;
+    constexpr int32_t STRATEGY_MOVIE_LEVEL = 0x58;
+    // while set, the setup screen's update leaves its seats and the movie alone
+    constexpr int32_t SCREEN_UPDATE_HELD = 0x2C3;
     constexpr int32_t SCREEN_MODE = 0x7C;
     constexpr int32_t SCREEN_WAR_OF_THE_RING = 0x60;
     constexpr int32_t SCREEN_FACTION_REQUEST_PENDING = 0x2C4;
@@ -101,6 +115,8 @@ namespace {
     uintptr_t panelScreen = 0;
     int panelSeat = -1;
     uint32_t panelMask = 0;
+    uintptr_t seatsScreen = 0;
+    int seatsShown[SEATS] = {};
 
     typedef void (__fastcall *AsciiStringConstruct)(void **string, void *, const char *text);
     typedef void (__fastcall *AsciiStringRelease)(void **string, void *);
@@ -114,6 +130,10 @@ namespace {
     typedef bool (__fastcall *IsHistorical)(void *warOfTheRing, void *);
     typedef int (__fastcall *ScreenKey)(uint8_t *screen, void *, int message, int key, int state);
     typedef int (__fastcall *OnlineScreenKey)(uint8_t *screen, void *, void *window, int message, int key, int state);
+    typedef bool (__fastcall *SetupUpdate)(uint8_t *screen, void *);
+    typedef int (__fastcall *MovieLevel)(void *strategy, void *);
+    typedef void *(__stdcall *MovieCall)(int level, const char *name, int count, const char *, const char *, const char *, const char *,
+                                         const char *);
 
     void *makeFunctor(uint8_t *screen, const uintptr_t handler) {
         const uint32_t data[4] = {reinterpret_cast<uint32_t>(screen), 0, static_cast<uint32_t>(handler), 0};
@@ -136,14 +156,36 @@ namespace {
         reinterpret_cast<AsciiStringRelease>(ASCII_STRING_RELEASE)(&string, nullptr);
     }
 
+    void *gameInfoOf(uint8_t *screen) {
+        return reinterpret_cast<ThisGetter>(GET_GAME_INFO)(field<void *>(screen, SCREEN_GAME_INFO), nullptr);
+    }
+
     void *seatSlot(uint8_t *screen, const int seat) {
-        void *gameInfo = reinterpret_cast<ThisGetter>(GET_GAME_INFO)(field<void *>(screen, SCREEN_GAME_INFO), nullptr);
+        void *gameInfo = gameInfoOf(screen);
         return gameInfo == nullptr ? nullptr : reinterpret_cast<IndexGetter>(GAME_INFO_GET_SLOT)(gameInfo, nullptr, seat);
     }
 
     uint32_t factionBoxStatus(const uint8_t *screen, const int seat) {
         const auto *box = field<const uint8_t *>(screen, SCREEN_FACTION_BOXES + seat * 4);
         return box == nullptr ? WINDOW_HIDDEN : field<uint32_t>(box, WINDOW_STATUS);
+    }
+
+    // 2: the faction box shown and enabled, 1: shown and disabled, 0: hidden or missing
+    int seatValue(const uint8_t *screen, const int seat) {
+        const uint32_t status = factionBoxStatus(screen, seat);
+        if ((status & WINDOW_HIDDEN) != 0) {
+            return 0;
+        }
+        return (status & WINDOW_ENABLED) != 0 ? 2 : 1;
+    }
+
+    void callMovie(uint8_t *screen, const char *name, const int count, const char *first, const char *second) {
+        void *strategy = field<void *>(screen, SCREEN_STRATEGY);
+        if (strategy == nullptr) {
+            return;
+        }
+        const int level = slot<MovieLevel>(strategy, STRATEGY_MOVIE_LEVEL)(strategy, nullptr);
+        reinterpret_cast<MovieCall>(MOVIE_CALL)(level, name, count, first, second, nullptr, nullptr, nullptr);
     }
 
     int templateCount() {
@@ -308,7 +350,9 @@ namespace {
             return false;
         }
         if ((state & KEY_STATE_UP) != 0) {
+            auto *screen = reinterpret_cast<uint8_t *>(panelScreen);
             closePanel();
+            callMovie(screen, "RandomPoolSync", 0, nullptr, nullptr);
         }
         return true;
     }
@@ -329,6 +373,37 @@ namespace {
         return escapeClosesPanel(message, key, state)
                    ? 1
                    : reinterpret_cast<OnlineScreenKey>(ONLINE_KEY)(screen, edx, window, message, key, state);
+    }
+
+    // seatsShown: what the movie last got for each seat, from the call below or from a row button reading the extern when it is
+    // placed (the lobby movie is built again, e.g. after a War of the Ring game, while the screen stays the same)
+    void followScreen(const uint8_t *screen) {
+        if (seatsScreen != reinterpret_cast<uintptr_t>(screen)) {
+            seatsScreen = reinterpret_cast<uintptr_t>(screen);
+            for (int &shown : seatsShown) {
+                shown = -1;
+            }
+        }
+    }
+
+    bool __fastcall setupUpdate(uint8_t *screen, void *edx) {
+        const bool changed = reinterpret_cast<SetupUpdate>(SETUP_UPDATE)(screen, edx);
+        if (screen[SCREEN_UPDATE_HELD] != 0 || gameInfoOf(screen) == nullptr) {
+            return changed;
+        }
+        followScreen(screen);
+        for (int seat = 0; seat < SEATS; seat++) {
+            const int value = seatValue(screen, seat);
+            if (value != seatsShown[seat]) {
+                seatsShown[seat] = value;
+                char seatText[4];
+                char valueText[4];
+                sprintf_s(seatText, "%d", seat);
+                sprintf_s(valueText, "%d", value);
+                callMovie(screen, "RandomPoolSeat", 2, seatText, valueText);
+            }
+        }
+        return changed;
     }
 
     bool externWanted(char *out, const int flag) {
@@ -357,13 +432,13 @@ namespace {
         if (!externWanted(out, flag)) {
             return;
         }
-        int value = 0;
-        if (seat >= 0 && seat < SEATS) {
-            const uint32_t status = factionBoxStatus(screen, seat);
-            if ((status & WINDOW_HIDDEN) == 0) {
-                value = (status & WINDOW_ENABLED) != 0 ? 2 : 1;
-            }
+        if (seat < 0 || seat >= SEATS) {
+            sprintf_s(out, 16, "0");
+            return;
         }
+        const int value = seatValue(screen, seat);
+        followScreen(screen);
+        seatsShown[seat] = value;
         sprintf_s(out, 16, "%d", value);
     }
 
@@ -438,6 +513,12 @@ bool applyRandomFactionPoolPicker() {
     set.replaceSlot(LAN_KEY_SLOT, LAN_KEY, reinterpret_cast<uintptr_t>(&lanKey));
     for (const uintptr_t onlineSlot : ONLINE_KEY_SLOTS) {
         set.replaceSlot(onlineSlot, ONLINE_KEY, reinterpret_cast<uintptr_t>(&onlineKey));
+    }
+    for (const uintptr_t call : SETUP_UPDATE_CALLS) {
+        BYTE stock[5] = {0xE8};
+        const auto displacement = static_cast<int32_t>(SETUP_UPDATE - (call + 5));
+        memcpy(stock + 1, &displacement, sizeof(displacement));
+        set.redirectCall(call, stock, reinterpret_cast<uintptr_t>(&setupUpdate));
     }
 
     if (!commit(set, cave)) {

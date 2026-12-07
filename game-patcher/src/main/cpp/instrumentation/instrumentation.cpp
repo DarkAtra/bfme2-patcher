@@ -19,6 +19,7 @@
 #include "instrumentation/pathfinder_timing.h"
 #include "instrumentation/stats.h"
 #include "instrumentation/test_banner.h"
+#include "instrumentation/ui_trace.h"
 #include "patches.h"
 #include "render_thread.h"
 
@@ -98,5 +99,6 @@ void instrumentation::apply(const wchar_t *(&failed)[MAX_FAILED_PATCHES], size_t
     runPatch(hasArgument(L"-movelog"), L"Move order log", applyMoveOrderLog, failed, count);
     runPatch(hasArgument(L"-movetest"), L"Move test", applyMoveTest, failed, count);
     runPatch(hasArgument(L"-lobbyrefresh"), L"Lobby refresh test", applyLobbyRefreshTest, failed, count);
+    runPatch(hasArgument(L"-uitrace"), L"UI trace", applyUiTrace, failed, count);
     runPatch(!hasArgument(L"-headless"), L"Test banner", applyTestBanner, failed, count);
 }

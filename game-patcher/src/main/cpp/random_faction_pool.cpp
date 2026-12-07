@@ -25,6 +25,10 @@
 // - The lobby string parser (ParseAsciiStringToGameInfo, both seat kinds: 0x0080351C human, 0x0080385B computer) refused templates
 //   below -2; it also takes a pool now, so lobby strings and replay headers holding one parse.
 // - The faction box shows a pool seat as Random (the sync at 0x00843D7B reads the seat's template).
+// - War of the Ring does not start through that draw: its setup (0x00932EB8) gives a seat on -1 a faction from 0x009326A3, which
+//   draws GameLogicRandomValue(0, templates - 1) until it hits a playable template its start position allows, and makes every
+//   other negative template an observer. At its test (0x00932F7E) a pool seat now draws the same way, also skipping the factions
+//   outside its pool (plain Random when that leaves none), so every peer gets the same faction.
 // - Skirmish.ini stays readable by the unpatched game: when the skirmish screen writes its lobby (0x00821D73) a pool is written as
 //   Random (-1), and the pools go into <user data folder>\game-patcher\random-faction-pools.ini under the lobby's own key
 //   (":<lobby>:<user>:", the screen's preferences + 0x14 and + 0x1C). After the screen has read its lobby back (0x00821D33),
@@ -52,6 +56,23 @@ namespace {
     constexpr uintptr_t SKIRMISH_SAVE_RESUME = 0x00821D82;
     constexpr uintptr_t SKIRMISH_LOAD_DONE = 0x00821D33;
     constexpr uintptr_t SKIRMISH_LOAD_RESUME = 0x00821D3A;
+    constexpr uintptr_t WAR_OF_THE_RING_SEAT = 0x00932F7E;
+    constexpr uintptr_t WAR_OF_THE_RING_RANDOM = 0x00932F83;
+    constexpr uintptr_t WAR_OF_THE_RING_TEMPLATE = 0x00932F96;
+    constexpr uintptr_t WAR_OF_THE_RING_OBSERVER = 0x00932FB8;
+    constexpr int32_t DRAW_RANDOM = -1;
+    constexpr int32_t DRAW_OBSERVER = -2;
+    // cdecl(int low, int high, const char *file, int line): the synchronised generator, low..high
+    constexpr uintptr_t GAME_LOGIC_RANDOM_VALUE = 0x006D328E;
+    constexpr uintptr_t WAR_OF_THE_RING_DRAW_FILE = 0x00C7F6D8;
+    constexpr int WAR_OF_THE_RING_DRAW_LINE = 0xCF;
+    // thiscall(PlayerTemplateStore, int), ret 4: the final override / thiscall(PlayerTemplate): its side's index
+    constexpr uintptr_t FIND_TEMPLATE_BY_INDEX = 0x005FCAD9;
+    constexpr uintptr_t TEMPLATE_SIDE = 0x005FC95B;
+    // thiscall(sides, name part, name part), ret 8: the start position's allowed sides, a bit set
+    constexpr uintptr_t START_POSITION_SIDES = 0x00619CE6;
+    constexpr uintptr_t THE_START_POSITION_SIDES = 0x00DE3D84;
+    constexpr uintptr_t THE_PLAYER_TEMPLATE_STORE = 0x00DE3B10;
     // GameInfoToAsciiString(AsciiString *out, GameInfo *, bool), cdecl
     constexpr uintptr_t GAME_INFO_TO_STRING = 0x008023C1;
 
@@ -66,6 +87,12 @@ namespace {
     constexpr int32_t PREFERENCES_USER = 0x1C;
     constexpr int32_t CANDIDATES_BEGIN = -0x28;
     constexpr int32_t CANDIDATES_END = -0x24;
+    constexpr int32_t SLOT_HAS_START_POSITION_SIDES = 0x60;
+    constexpr int32_t SLOT_START_POSITION_SIDES = 0x64;
+    constexpr int32_t STORE_BEGIN = 0x0C;
+    constexpr int32_t STORE_END = 0x10;
+    constexpr int32_t TEMPLATE_SIZE = 0x1DC;
+    constexpr int32_t TEMPLATE_PLAYABLE = 0x151;
 
     constexpr wchar_t POOL_FILE[] = L"random-faction-pools.ini";
     constexpr char POOL_KEY_NAME[] = "RandomFactionPools";
@@ -84,6 +111,59 @@ namespace {
 
     int32_t &slotTemplate(uint8_t *slot) {
         return *reinterpret_cast<int32_t *>(slot + SLOT_TEMPLATE);
+    }
+
+    typedef int (__cdecl *RandomValue)(int low, int high, const char *file, int line);
+    typedef const uint8_t *(__fastcall *TemplateByIndex)(void *store, void *, int index);
+    typedef int (__fastcall *TemplateSide)(const uint8_t *playerTemplate, void *);
+    typedef const uint32_t *(__fastcall *PositionSides)(void *sides, void *, int32_t first, int32_t second);
+
+    // as 0x009326A3 takes a template: playable, and of a side the start position allows (any side without a start position set)
+    bool drawable(void *store, const int index, const uint32_t sides) {
+        const uint8_t *playerTemplate = reinterpret_cast<TemplateByIndex>(FIND_TEMPLATE_BY_INDEX)(store, nullptr, index);
+        if (playerTemplate == nullptr || playerTemplate[TEMPLATE_PLAYABLE] == 0) {
+            return false;
+        }
+        if (sides == 0) {
+            return true;
+        }
+        const int side = reinterpret_cast<TemplateSide>(TEMPLATE_SIDE)(playerTemplate, nullptr);
+        return side >= 0 && side < 32 && (sides >> side & 1) != 0;
+    }
+
+    // a War of the Ring seat's faction (0x00932EB8): the template index for a pool seat, DRAW_RANDOM when its pool leaves nothing
+    // to draw (the stock draw then), DRAW_OBSERVER for any other negative template (the stock path)
+    int32_t __stdcall drawWarOfTheRingSeat(const uint8_t *slot, const int32_t playerTemplate) {
+        const uint32_t mask = maskOf(playerTemplate);
+        if (mask == 0) {
+            return DRAW_OBSERVER;
+        }
+        void *store = read<void *>(THE_PLAYER_TEMPLATE_STORE);
+        if (store == nullptr) {
+            return DRAW_RANDOM;
+        }
+        const int count = (field<int32_t>(store, STORE_END) - field<int32_t>(store, STORE_BEGIN)) / TEMPLATE_SIZE;
+        uint32_t sides = 0;
+        if (slot[SLOT_HAS_START_POSITION_SIDES] != 0) {
+            const uint8_t *position = slot + SLOT_START_POSITION_SIDES;
+            sides = *reinterpret_cast<PositionSides>(START_POSITION_SIDES)(read<void *>(THE_START_POSITION_SIDES), nullptr,
+                                                                           field<int32_t>(position, 0x0C), field<int32_t>(position, 0x10));
+        }
+        bool any = false;
+        for (int index = 0; index < count && index < MASK_INDICES && !any; index++) {
+            any = (mask >> index & 1) != 0 && drawable(store, index, sides);
+        }
+        if (!any) {
+            return DRAW_RANDOM;
+        }
+        const auto random = reinterpret_cast<RandomValue>(GAME_LOGIC_RANDOM_VALUE);
+        const auto *file = reinterpret_cast<const char *>(WAR_OF_THE_RING_DRAW_FILE);
+        for (;;) {
+            const int index = random(0, count - 1, file, WAR_OF_THE_RING_DRAW_LINE);
+            if (index >= 0 && index < MASK_INDICES && (mask >> index & 1) != 0 && drawable(store, index, sides)) {
+                return index;
+            }
+        }
     }
 
     void __stdcall keepPoolCandidates(uint8_t *slot, uint8_t *frame) {
@@ -416,6 +496,47 @@ bool applyRandomFactionPool() {
     // push ebx / push esi / push edi / mov esi, ecx: the preferences in esi
     const BYTE loadHead[6] = {0x53, 0x56, 0x57, 0x8B, 0xF1, 0x75};
     set.expect(0x00821C3D, loadHead);
+
+    // cmp eax, -1 / jne observer: eax the seat's negative template, esi the seat; a pool's faction goes on as -1's does, into ebx
+    const uintptr_t warOfTheRing = cave.here();
+    const BYTE isRandom[3] = {0x83, 0xF8, 0xFF};
+    cave.emit(isRandom);
+    cave.jcc(0x84, WAR_OF_THE_RING_RANDOM); // je
+    cave.emit8(0x50); // push eax
+    cave.emit8(0x56); // push esi
+    cave.call(reinterpret_cast<uintptr_t>(&drawWarOfTheRingSeat));
+    cave.emit(isRandom);
+    cave.jcc(0x84, WAR_OF_THE_RING_RANDOM); // je
+    const BYTE isObserver[3] = {0x83, 0xF8, 0xFE};
+    cave.emit(isObserver);
+    cave.jcc(0x84, WAR_OF_THE_RING_OBSERVER); // je
+    const BYTE toEbx[2] = {0x8B, 0xD8};
+    cave.emit(toEbx);
+    cave.jmp(WAR_OF_THE_RING_TEMPLATE);
+    const BYTE seatTest[5] = {0x83, 0xF8, 0xFF, 0x75, 0x35};
+    set.hook(WAR_OF_THE_RING_SEAT, seatTest, warOfTheRing);
+    // mov eax, [esi + 0x18] / test eax, eax / jl: the seat's template, esi the seat
+    const BYTE warOfTheRingTemplate[7] = {0x8B, 0x46, 0x18, 0x85, 0xC0, 0x7C, 0x03};
+    set.expect(0x00932F74, warOfTheRingTemplate);
+    // the start position's sides from [esi + 0x64] when [esi + 0x60], the stock draw, ebx its faction, push ebx / mov ecx, esi / call
+    // GameSlot::setPlayerTemplate
+    const BYTE warOfTheRingRandom[27] = {
+        0x8A, 0x46, 0x60, 0xF6, 0xD8, 0x8D, 0x4E, 0x64, 0x1B, 0xC0, 0x23, 0xC1, 0xE8, 0x0F, 0xF7, 0xFF, 0xFF, 0x8B, 0xD8, 0x53,
+        0x8B, 0xCE, 0xE8, 0xBC, 0xFC, 0xEC, 0xFF
+    };
+    set.expectBytes(WAR_OF_THE_RING_RANDOM, warOfTheRingRandom);
+    // mov ecx, [TheNameKeyGenerator] / push <"FactionObserver">: the observer path
+    const BYTE warOfTheRingObserver[11] = {0x8B, 0x0D, 0xE4, 0x90, 0xDD, 0x00, 0x68, 0x84, 0xD4, 0xBF, 0x00};
+    set.expect(WAR_OF_THE_RING_OBSERVER, warOfTheRingObserver);
+    // 0x009326A3: mov eax, [esi + 0x10] / mov ecx, [esi + 0xC] / push eax / push ecx / mov ecx, [0x00DE3D84] / call: the sides
+    const BYTE drawSides[19] = {0x8B, 0x46, 0x10, 0x8B, 0x4E, 0x0C, 0x50, 0x51, 0x8B, 0x0D, 0x84, 0x3D, 0xDE, 0x00, 0xE8, 0x14, 0x76, 0xCE, 0xFF};
+    set.expect(0x009326BF, drawSides);
+    // push 0xCF / push <file> / dec eax / push eax / push 0 / call GameLogicRandomValue: the draw
+    const BYTE drawRandom[19] = {0x68, 0xCF, 0x00, 0x00, 0x00, 0x68, 0xD8, 0xF6, 0xC7, 0x00, 0x48, 0x50, 0x6A, 0x00, 0xE8, 0x7F, 0x0B, 0xDA, 0xFF};
+    set.expect(0x009326FC, drawRandom);
+    // mov ecx, eax / call: the drawn template's side
+    const BYTE drawSide[7] = {0x8B, 0xC8, 0xE8, 0x23, 0xA2, 0xCC, 0xFF};
+    set.expect(0x00932731, drawSide);
 
     if (!commit(set, cave)) {
         VirtualFree(caveMemory, 0, MEM_RELEASE);
