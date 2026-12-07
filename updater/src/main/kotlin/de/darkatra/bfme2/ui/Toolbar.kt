@@ -118,7 +118,7 @@ fun Toolbar(
             )
             CheckboxItem(
                 text = "Hook Game",
-                enabled = state.errorDetails == null,
+                enabled = !state.patchInProgress && state.errorDetails == null,
                 checked = state.hookEnabled,
                 onCheckedChange = { hookEnabled ->
                     try {

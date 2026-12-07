@@ -146,7 +146,7 @@ class UpdaterModel : PatchProgressListener {
     }
 
     fun setHookEnabled(hookEnabled: Boolean) {
-        _state.update { it.copy(hookEnabled = hookEnabled) }
+        _state.update { it.copy(hookEnabled = hookEnabled, patchedOnce = false) }
     }
 
     fun setDebugModeEnabled(debugModeEnabled: Boolean) {

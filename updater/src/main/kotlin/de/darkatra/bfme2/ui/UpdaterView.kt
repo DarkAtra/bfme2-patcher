@@ -155,6 +155,10 @@ fun UpdaterView(
                                             add(Feature.PATCH_202)
                                             add(Feature.MOD)
                                         }
+                                        // the Random faction pool's movies need game-patcher.dll, and their labels are in the mod's strings
+                                        if (state.hookEnabled && state.modEnabled) {
+                                            add(Feature.RANDOM_POOL)
+                                        }
                                     })
                                 } catch (e: Exception) {
                                     updaterModel.setPatchInProgress(false)

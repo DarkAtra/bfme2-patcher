@@ -7,4 +7,5 @@ enum class Feature {
     NEW_MUSIC,
     SKIP_INTRO,
     HD_EDITION,
+    RANDOM_POOL,
 }

@@ -29,6 +29,24 @@
 //   draws GameLogicRandomValue(0, templates - 1) until it hits a playable template its start position allows, and makes every
 //   other negative template an observer. At its test (0x00932F7E) a pool seat now draws the same way, also skipping the factions
 //   outside its pool (plain Random when that leaves none), so every peer gets the same faction.
+// - The hosts' checks on a client's PlayerTemplate request (LAN 0x0064A271, online 0x009AD961: `cmp edi, -2 / jl refuse`)
+//   also let a pool with a mask through. Online the lobby travels as text (GameInfoToAsciiString), which carries a pool whole.
+// - The LAN lobby's binary GameInfo (LAN_GAME_INFO_PACK 0x0084A976 / PARSE 0x0084B0EC, the options broadcast and the game
+//   announce) packs a seat's colour and template into one byte, ((colour + 1) << 4) + (template + 2), via 0x009738A5 /
+//   0x009738B9 (derived in pySAGE's lobby-faction-byte, docs/lobby-faction-byte.md). A seat that is no pool still goes out as
+//   that byte, so a lobby without pools is the stock packet. A pool goes out as the byte with template nibble 15 (template 13,
+//   which no faction holds while there are at most 13 templates) and the mask's three bytes, low first: the packer arms'
+//   LAN_WRITE_BYTE calls (0x0084AB5E human, 0x0084AC0C AI; esi the seat) write it, the parser arms' unpack calls (0x0084B473,
+//   0x0084B76A; ebx the cursor, [ebp - 0x10] the end, [ebp - 0x14] the checked cursor) take the mask with it and hand the arm -1
+//   (Random, inside its checks), and their GameSlot::setPlayerTemplate calls (0x0084B4D6, 0x0084B7CD) give the seat the pool.
+//   A pool the payload has no room left for goes out as Random and becomes Random on the host's seat too, so every peer draws
+//   alike; so does every pool when there are more than 13 templates.
+// - The player's pool is remembered across LAN and online lobbies the way their faction is: the lobbies already store a
+//   request's template, a pool included, in the preferences ("Rts:PlayerTemplate" / "Strat:PlayerTemplate" in NetworkPref.ini and
+//   the online CustomPref files, 0x008509DF), but the getter (0x0085054D, for the LAN host's seat 0x0084944F, the LAN client's
+//   join request 0x00649A2A and the online lobby 0x009AB901) made anything below -2 Random. Its range check (0x00850596) now
+//   lets a pool with a mask through, on Random's path (the forced faction, [GlobalData + 0x9D4] & 3, still wins). The unpatched
+//   game reads such a preference as Random.
 // - Skirmish.ini stays readable by the unpatched game: when the skirmish screen writes its lobby (0x00821D73) a pool is written as
 //   Random (-1), and the pools go into <user data folder>\game-patcher\random-faction-pools.ini under the lobby's own key
 //   (":<lobby>:<user>:", the screen's preferences + 0x14 and + 0x1C). After the screen has read its lobby back (0x00821D33),
@@ -62,6 +80,31 @@ namespace {
     constexpr uintptr_t WAR_OF_THE_RING_OBSERVER = 0x00932FB8;
     constexpr int32_t DRAW_RANDOM = -1;
     constexpr int32_t DRAW_OBSERVER = -2;
+    constexpr uintptr_t LAN_REQUEST_CHECK = 0x0064A271;
+    constexpr uintptr_t LAN_REQUEST_RESUME = 0x0064A27A;
+    constexpr uintptr_t LAN_REQUEST_REFUSE = 0x0064A3F7;
+    constexpr uintptr_t ONLINE_REQUEST_CHECK = 0x009AD961;
+    constexpr uintptr_t ONLINE_REQUEST_RESUME = 0x009AD96A;
+    constexpr uintptr_t ONLINE_REQUEST_REFUSE = 0x009ADA43;
+    // cdecl(uint8_t *cursor, int byte, uint8_t *end): the cursor past the byte, unchanged when it does not fit
+    constexpr uintptr_t LAN_WRITE_BYTE = 0x0084A537;
+    // cdecl(int byte, int colour offset, int template offset, int8_t *colour, int8_t *template)
+    constexpr uintptr_t LAN_UNPACK_NIBBLES = 0x009738B9;
+    constexpr uintptr_t LAN_PACK_NIBBLES = 0x009738A5;
+    constexpr uintptr_t LAN_WRITE_HUMAN = 0x0084AB40;
+    constexpr uintptr_t LAN_WRITE_AI = 0x0084ABEE;
+    constexpr uintptr_t LAN_READ_HUMAN = 0x0084B44A;
+    constexpr uintptr_t LAN_READ_AI = 0x0084B741;
+    constexpr uintptr_t LAN_SET_TEMPLATE_HUMAN = 0x0084B4D3;
+    constexpr uintptr_t LAN_SET_TEMPLATE_AI = 0x0084B7CA;
+    constexpr uintptr_t GAME_SLOT_SET_PLAYER_TEMPLATE = 0x00802C5A;
+    constexpr int LAN_POOL_NIBBLE = 0x0F;
+    constexpr int LAN_POOL_MAX_TEMPLATES = 13;
+    constexpr int32_t SLOT_COLOR = 0x0C;
+    constexpr uintptr_t PREFERRED_TEMPLATE_RANGE = 0x00850596;
+    constexpr uintptr_t PREFERRED_TEMPLATE_UPPER = 0x008505A4;
+    constexpr uintptr_t PREFERRED_TEMPLATE_BAD = 0x008505B8;
+    constexpr uintptr_t PREFERRED_TEMPLATE_RANDOM = 0x008505DF;
     // cdecl(int low, int high, const char *file, int line): the synchronised generator, low..high
     constexpr uintptr_t GAME_LOGIC_RANDOM_VALUE = 0x006D328E;
     constexpr uintptr_t WAR_OF_THE_RING_DRAW_FILE = 0x00C7F6D8;
@@ -114,9 +157,66 @@ namespace {
     }
 
     typedef int (__cdecl *RandomValue)(int low, int high, const char *file, int line);
+    typedef uint8_t *(__cdecl *WriteByte)(uint8_t *cursor, int byte, uint8_t *end);
+    typedef void (__cdecl *UnpackNibbles)(int byte, int colourOffset, int templateOffset, int8_t *colour, int8_t *playerTemplate);
+    typedef void (__fastcall *SetPlayerTemplate)(uint8_t *slot, void *, int32_t playerTemplate);
     typedef const uint8_t *(__fastcall *TemplateByIndex)(void *store, void *, int index);
     typedef int (__fastcall *TemplateSide)(const uint8_t *playerTemplate, void *);
     typedef const uint32_t *(__fastcall *PositionSides)(void *sides, void *, int32_t first, int32_t second);
+
+    // the pool the last parsed escape byte carried, until its arm gives the seat its template
+    int32_t lanPendingPool = 0;
+
+    int templateCount() {
+        const auto *store = read<const uint8_t *>(THE_PLAYER_TEMPLATE_STORE);
+        return store == nullptr ? 0 : (field<int32_t>(store, STORE_END) - field<int32_t>(store, STORE_BEGIN)) / TEMPLATE_SIZE;
+    }
+
+    bool lanPoolEscapeFree() {
+        const int count = templateCount();
+        return count > 0 && count <= LAN_POOL_MAX_TEMPLATES;
+    }
+
+    // in place of the packer arm's LAN_WRITE_BYTE (cursor, packed byte, end)
+    uint8_t *__stdcall writeLanSeatFaction(uint8_t *cursor, const int packed, uint8_t *end, uint8_t *slot) {
+        const auto write = reinterpret_cast<WriteByte>(LAN_WRITE_BYTE);
+        const auto playerTemplate = static_cast<uint32_t>(slotTemplate(slot));
+        if ((playerTemplate & TAG_BITS) != TAG) {
+            return write(cursor, packed, end);
+        }
+        const uint32_t mask = maskOf(static_cast<int32_t>(playerTemplate));
+        const int colour = (field<int32_t>(slot, SLOT_COLOR) + 1) << 4;
+        if (mask != 0 && lanPoolEscapeFree() && end - cursor >= 4) {
+            cursor = write(cursor, (colour + LAN_POOL_NIBBLE) & 0xFF, end);
+            for (int shift = 0; shift < 24; shift += 8) {
+                cursor = write(cursor, static_cast<int>(mask >> shift & 0xFF), end);
+            }
+            return cursor;
+        }
+        slotTemplate(slot) = -1;
+        return write(cursor, (colour + (-1 + 2)) & 0xFF, end);
+    }
+
+    // in place of the parser arm's unpack; the bytes it took after the packed one (the arm moves its cursor past them)
+    int __stdcall readLanSeatFaction(const int packed, int8_t *colour, int8_t *playerTemplate, const uint8_t *cursor,
+                                     const uint8_t *end) {
+        lanPendingPool = 0;
+        reinterpret_cast<UnpackNibbles>(LAN_UNPACK_NIBBLES)(packed, -1, -2, colour, playerTemplate);
+        if ((packed & 0x0F) != LAN_POOL_NIBBLE || !lanPoolEscapeFree() || end - cursor < 3) {
+            return 0;
+        }
+        const uint32_t mask = cursor[0] | static_cast<uint32_t>(cursor[1]) << 8 | static_cast<uint32_t>(cursor[2]) << 16;
+        lanPendingPool = templateOf(mask);
+        *playerTemplate = -1;
+        return 3;
+    }
+
+    // in place of the parser arm's GameSlot::setPlayerTemplate
+    void __fastcall setLanSeatTemplate(uint8_t *slot, void *edx, const int32_t playerTemplate) {
+        const int32_t pool = lanPendingPool;
+        lanPendingPool = 0;
+        reinterpret_cast<SetPlayerTemplate>(GAME_SLOT_SET_PLAYER_TEMPLATE)(slot, edx, playerTemplate == -1 && pool != 0 ? pool : playerTemplate);
+    }
 
     // as 0x009326A3 takes a template: playable, and of a side the start position allows (any side without a start position set)
     bool drawable(void *store, const int index, const uint32_t sides) {
@@ -142,7 +242,7 @@ namespace {
         if (store == nullptr) {
             return DRAW_RANDOM;
         }
-        const int count = (field<int32_t>(store, STORE_END) - field<int32_t>(store, STORE_BEGIN)) / TEMPLATE_SIZE;
+        const int count = templateCount();
         uint32_t sides = 0;
         if (slot[SLOT_HAS_START_POSITION_SIDES] != 0) {
             const uint8_t *position = slot + SLOT_START_POSITION_SIDES;
@@ -537,6 +637,152 @@ bool applyRandomFactionPool() {
     // mov ecx, eax / call: the drawn template's side
     const BYTE drawSide[7] = {0x8B, 0xC8, 0xE8, 0x23, 0xA2, 0xCC, 0xFF};
     set.expect(0x00932731, drawSide);
+
+    // cmp edi, -2 / jl refuse: the hosts' checks on a client's template request, edi the template
+    const auto requestCheck = [&cave](const uintptr_t resume, const uintptr_t refuse) {
+        const uintptr_t entry = cave.here();
+        const BYTE lowest[3] = {0x83, 0xFF, 0xFE}; // cmp edi, -2
+        cave.emit(lowest);
+        cave.jcc(0x8D, resume); // jge
+        const BYTE tag[12] = {
+            0x8B, 0xC7, // mov eax, edi
+            0x25, 0x00, 0x00, 0x00, 0xFF, // and eax, 0xFF000000
+            0x3D, 0x00, 0x00, 0x00, 0x80 // cmp eax, 0x80000000
+        };
+        cave.emit(tag);
+        cave.jcc(0x85, refuse); // jne
+        const BYTE mask[6] = {0xF7, 0xC7, 0xFF, 0xFF, 0xFF, 0x00}; // test edi, 0xFFFFFF
+        cave.emit(mask);
+        cave.jcc(0x84, refuse); // je
+        cave.jmp(resume);
+        return entry;
+    };
+    const BYTE lanRequest[9] = {0x83, 0xFF, 0xFE, 0x0F, 0x8C, 0x7D, 0x01, 0x00, 0x00};
+    set.hook(LAN_REQUEST_CHECK, lanRequest, requestCheck(LAN_REQUEST_RESUME, LAN_REQUEST_REFUSE));
+    const BYTE onlineRequest[9] = {0x83, 0xFF, 0xFE, 0x0F, 0x8C, 0xD9, 0x00, 0x00, 0x00};
+    set.hook(ONLINE_REQUEST_CHECK, onlineRequest, requestCheck(ONLINE_REQUEST_RESUME, ONLINE_REQUEST_REFUSE));
+    // mov ecx, [ThePlayerTemplateStore] ... cmp edi, eax / jge refuse: both hosts' upper bound, signed (a pool is below it)
+    const BYTE requestUpper[23] = {
+        0x8B, 0x0D, 0x10, 0x3B, 0xDE, 0x00, 0x8B, 0x41, 0x10, 0x2B, 0x41, 0x0C, 0xB9, 0xDC, 0x01, 0x00, 0x00, 0x99, 0xF7, 0xF9,
+        0x3B, 0xF8, 0x0F
+    };
+    set.expect(LAN_REQUEST_RESUME, requestUpper);
+    set.expect(ONLINE_REQUEST_RESUME, requestUpper);
+
+    // the LAN packer arms: mov eax, esp / push esi (the seat) / push end / push packed / push cursor / call / ret
+    const uintptr_t lanWrite = cave.here();
+    const BYTE writeArguments[12] = {0x8B, 0xC4, 0x56, 0xFF, 0x70, 0x0C, 0xFF, 0x70, 0x08, 0xFF, 0x70, 0x04};
+    cave.emit(writeArguments);
+    cave.call(reinterpret_cast<uintptr_t>(&writeLanSeatFaction));
+    cave.emit8(0xC3); // ret: eax the cursor
+    // the parser arms: mov eax, esp / push [ebp - 0x10] (end) / push ebx (cursor) / push &template / push &colour / push byte /
+    // call / add ebx, eax / mov [ebp - 0x14], ebx / ret
+    const uintptr_t lanRead = cave.here();
+    const BYTE readArguments[15] = {0x8B, 0xC4, 0xFF, 0x75, 0xF0, 0x53, 0xFF, 0x70, 0x14, 0xFF, 0x70, 0x10, 0xFF, 0x70, 0x04};
+    cave.emit(readArguments);
+    cave.call(reinterpret_cast<uintptr_t>(&readLanSeatFaction));
+    const BYTE readCursor[6] = {0x03, 0xD8, 0x89, 0x5D, 0xEC, 0xC3};
+    cave.emit(readCursor);
+    // each packer arm from mov ecx, [esi + 0xC] (the colour) to the call writing the packed byte, esi the seat
+    const BYTE writeHuman[30] = {
+        0x8B, 0x4E, 0x0C, 0x6A, 0xFE, 0x89, 0x45, 0x0C, 0x8B, 0x46, 0x18, 0x6A, 0xFF, 0x50, 0x51, 0xE8, 0x51, 0x8D, 0x12, 0x00,
+        0x88, 0x45, 0xDC, 0x57, 0xFF, 0x75, 0xDC, 0xFF, 0x75, 0x0C
+    };
+    set.expectBytes(LAN_WRITE_HUMAN, writeHuman);
+    const BYTE writeAi[30] = {
+        0x8B, 0x4E, 0x0C, 0x6A, 0xFE, 0x89, 0x45, 0x0C, 0x8B, 0x46, 0x18, 0x6A, 0xFF, 0x50, 0x51, 0xE8, 0xA3, 0x8C, 0x12, 0x00,
+        0x88, 0x45, 0xD4, 0x57, 0xFF, 0x75, 0xD4, 0xFF, 0x75, 0x0C
+    };
+    set.expectBytes(LAN_WRITE_AI, writeAi);
+    const BYTE writeHumanCall[5] = {0xE8, 0xD4, 0xF9, 0xFF, 0xFF};
+    set.redirectCall(LAN_WRITE_HUMAN + 30, writeHumanCall, lanWrite);
+    const BYTE writeAiCall[5] = {0xE8, 0x26, 0xF9, 0xFF, 0xFF};
+    set.redirectCall(LAN_WRITE_AI + 30, writeAiCall, lanWrite);
+    // each parser arm from mov ebx, eax (the cursor past the packed byte) to the unpack call; [ebp - 0x14] the checked cursor,
+    // [ebp - 0x10] the end
+    const BYTE readHuman[41] = {
+        0x8B, 0xD8, 0x83, 0xC4, 0x0C, 0x3B, 0x5D, 0xEC, 0x0F, 0x86, 0x5D, 0x05, 0x00, 0x00, 0x3B, 0x5D, 0xF0, 0x0F, 0x87, 0x54,
+        0x05, 0x00, 0x00, 0x8D, 0x45, 0xE6, 0x50, 0x8D, 0x45, 0xE4, 0x50, 0x6A, 0xFE, 0x6A, 0xFF, 0xFF, 0x75, 0x98, 0x89, 0x5D,
+        0xEC
+    };
+    set.expectBytes(LAN_READ_HUMAN, readHuman);
+    const BYTE readAi[41] = {
+        0x8B, 0xD8, 0x83, 0xC4, 0x0C, 0x3B, 0x5D, 0xEC, 0x0F, 0x86, 0x66, 0x02, 0x00, 0x00, 0x3B, 0x5D, 0xF0, 0x0F, 0x87, 0x5D,
+        0x02, 0x00, 0x00, 0x8D, 0x45, 0xE5, 0x50, 0x8D, 0x45, 0xE3, 0x50, 0x6A, 0xFE, 0x6A, 0xFF, 0xFF, 0x75, 0x9C, 0x89, 0x5D,
+        0xEC
+    };
+    set.expectBytes(LAN_READ_AI, readAi);
+    const BYTE readHumanCall[5] = {0xE8, 0x41, 0x84, 0x12, 0x00};
+    set.redirectCall(LAN_READ_HUMAN + 41, readHumanCall, lanRead);
+    const BYTE readAiCall[5] = {0xE8, 0x4A, 0x81, 0x12, 0x00};
+    set.redirectCall(LAN_READ_AI + 41, readAiCall, lanRead);
+    // push edi / mov ecx, esi / call GameSlot::setPlayerTemplate: each parser arm giving the seat its template
+    const BYTE setTemplate[3] = {0x57, 0x8B, 0xCE};
+    set.expect(LAN_SET_TEMPLATE_HUMAN, setTemplate);
+    set.expect(LAN_SET_TEMPLATE_AI, setTemplate);
+    const BYTE setHumanCall[5] = {0xE8, 0x7F, 0x77, 0xFB, 0xFF};
+    set.redirectCall(LAN_SET_TEMPLATE_HUMAN + 3, setHumanCall, reinterpret_cast<uintptr_t>(&setLanSeatTemplate));
+    const BYTE setAiCall[5] = {0xE8, 0x88, 0x74, 0xFB, 0xFF};
+    set.redirectCall(LAN_SET_TEMPLATE_AI + 3, setAiCall, reinterpret_cast<uintptr_t>(&setLanSeatTemplate));
+    // each arm's next read (the start position) continues from ebx, checked against [ebp - 0x14]
+    const BYTE nextHuman[13] = {0xFF, 0x75, 0xF0, 0x8D, 0x45, 0xE8, 0x50, 0x53, 0xE8, 0x58, 0xF1, 0xFF, 0xFF};
+    set.expect(0x0084B4DB, nextHuman);
+    const BYTE nextAi[13] = {0xFF, 0x75, 0xF0, 0x8D, 0x45, 0xCC, 0x50, 0x53, 0xE8, 0x61, 0xEE, 0xFF, 0xFF};
+    set.expect(0x0084B7D2, nextAi);
+    // the nibble helpers and the byte writer, as read
+    const BYTE packNibbles[20] = {
+        0x8A, 0x44, 0x24, 0x04, 0x2A, 0x44, 0x24, 0x0C, 0xC0, 0xE0, 0x04, 0x2A, 0x44, 0x24, 0x10, 0x02, 0x44, 0x24, 0x08, 0xC3
+    };
+    set.expect(LAN_PACK_NIBBLES, packNibbles);
+    const BYTE unpackNibbles[35] = {
+        0x55, 0x8B, 0xEC, 0x8A, 0x45, 0x08, 0x8B, 0x4D, 0x14, 0x8A, 0xD0, 0xC0, 0xEA, 0x04, 0x88, 0x11, 0x8B, 0x55, 0x18, 0x24,
+        0x0F, 0x88, 0x02, 0x8A, 0x45, 0x0C, 0x00, 0x01, 0x8A, 0x45, 0x10, 0x00, 0x02, 0x5D, 0xC3
+    };
+    set.expectBytes(LAN_UNPACK_NIBBLES, unpackNibbles);
+    const BYTE writeByte[24] = {
+        0xFF, 0x74, 0x24, 0x0C, 0x8D, 0x44, 0x24, 0x0C, 0x6A, 0x01, 0x50, 0xFF, 0x74, 0x24, 0x10, 0xE8, 0x6A, 0xFF, 0xFF, 0xFF,
+        0x83, 0xC4, 0x10, 0xC3
+    };
+    set.expect(LAN_WRITE_BYTE, writeByte);
+
+    // cmp esi, -2 / pop ecx / mov ecx, [ThePlayerTemplateStore] / je bad / jl bad: the preferred template's lower bound, esi the
+    // preference's value
+    const uintptr_t preferred = cave.here();
+    const BYTE preferredHead[10] = {
+        0x83, 0xFE, 0xFE, // cmp esi, -2
+        0x59, // pop ecx
+        0x8B, 0x0D, 0x10, 0x3B, 0xDE, 0x00 // mov ecx, [ThePlayerTemplateStore]
+    };
+    cave.emit(preferredHead);
+    cave.jcc(0x84, PREFERRED_TEMPLATE_BAD); // je
+    cave.jcc(0x8D, PREFERRED_TEMPLATE_UPPER); // jge
+    const BYTE preferredTag[12] = {
+        0x8B, 0xC6, // mov eax, esi
+        0x25, 0x00, 0x00, 0x00, 0xFF, // and eax, 0xFF000000
+        0x3D, 0x00, 0x00, 0x00, 0x80 // cmp eax, 0x80000000
+    };
+    cave.emit(preferredTag);
+    cave.jcc(0x85, PREFERRED_TEMPLATE_BAD); // jne
+    const BYTE preferredMask[6] = {0xF7, 0xC6, 0xFF, 0xFF, 0xFF, 0x00}; // test esi, 0xFFFFFF
+    cave.emit(preferredMask);
+    cave.jcc(0x84, PREFERRED_TEMPLATE_BAD); // je
+    cave.jmp(PREFERRED_TEMPLATE_RANDOM);
+    const BYTE preferredRange[14] = {0x83, 0xFE, 0xFE, 0x59, 0x8B, 0x0D, 0x10, 0x3B, 0xDE, 0x00, 0x74, 0x16, 0x7C, 0x14};
+    set.hook(PREFERRED_TEMPLATE_RANGE, preferredRange, preferred);
+    // call [atoi] / mov esi, eax: the preference's value in esi
+    const BYTE preferredValue[8] = {0xFF, 0x15, 0x28, 0x06, 0xBD, 0x00, 0x8B, 0xF0};
+    set.expect(0x0085058E, preferredValue);
+    // the upper bound with ecx the store, then or esi, -1 for a bad value
+    const BYTE preferredUpper[23] = {
+        0x8B, 0x41, 0x10, 0x2B, 0x41, 0x0C, 0x53, 0x99, 0xBB, 0xDC, 0x01, 0x00, 0x00, 0xF7, 0xFB, 0x5B, 0x3B, 0xF0, 0x7C, 0x03,
+        0x83, 0xCE, 0xFF
+    };
+    set.expect(PREFERRED_TEMPLATE_UPPER, preferredUpper);
+    // Random's path: the forced faction when [GlobalData + 0x9D4] & 3, else esi
+    const BYTE preferredRandom[14] = {0xA1, 0x64, 0x43, 0xDE, 0x00, 0xF6, 0x80, 0xD4, 0x09, 0x00, 0x00, 0x03, 0x74, 0x10};
+    set.expect(PREFERRED_TEMPLATE_RANDOM, preferredRandom);
+    const BYTE preferredReturn[4] = {0x8B, 0xC6, 0x5E, 0xC3};
+    set.expect(0x008505FD, preferredReturn);
 
     if (!commit(set, cave)) {
         VirtualFree(caveMemory, 0, MEM_RELEASE);
