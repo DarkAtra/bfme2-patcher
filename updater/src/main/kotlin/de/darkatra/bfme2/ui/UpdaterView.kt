@@ -69,11 +69,14 @@ fun UpdaterView(
         updaterModel.setSelfUpdateInProgress(true)
         updaterModel.setProgress(INDETERMINATE_PROGRESS, "Performing self update...")
         patchScope.launch {
-            SelfUpdateService.downloadLatestUpdaterVersion()
-            SelfUpdateService.applyUpdate()
-            applicationScope.exitApplication()
+            try {
+                SelfUpdateService.downloadLatestUpdaterVersion()
+                SelfUpdateService.applyUpdate()
+                applicationScope.exitApplication()
+            } finally {
+                updaterModel.setSelfUpdateInProgress(false)
+            }
         }
-        updaterModel.setSelfUpdateInProgress(false)
     }
 
     CompositionLocalProvider(LocalSoundVolume provides state.soundVolume) {

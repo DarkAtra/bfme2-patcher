@@ -90,6 +90,7 @@ fun NinePatchButton(
     val colorFilter = ColorFilter.tint(tint, BlendMode.Modulate)
 
     HoverSoundEffect(hovered = hovered && enabled && onClick != null)
+    val clickSound = rememberClickSound()
 
     Box(
         modifier = modifier
@@ -112,7 +113,10 @@ fun NinePatchButton(
                             enabled = enabled,
                             interactionSource = interactionSource,
                             indication = null,
-                            onClick = onClick,
+                            onClick = {
+                                clickSound()
+                                onClick()
+                            },
                         )
                 }
             ),

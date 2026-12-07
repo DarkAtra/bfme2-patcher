@@ -1,6 +1,5 @@
 package de.darkatra.bfme2.ui
 
-import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
@@ -19,9 +18,7 @@ import androidx.compose.foundation.progressSemantics
 import androidx.compose.foundation.shape.CutCornerShape
 import androidx.compose.material.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -148,7 +145,6 @@ private fun TexturedProgressIndicator(
             )
         } else {
             val fraction = progressBarIndicatorFraction(progress)
-            val animatedFraction = remember { Animatable(fraction) }
             val shimmer by rememberInfiniteTransition().animateFloat(
                 initialValue = 0f,
                 targetValue = 1f,
@@ -158,25 +154,18 @@ private fun TexturedProgressIndicator(
                 ),
             )
 
-            LaunchedEffect(fraction) {
-                when {
-                    fraction < animatedFraction.value -> animatedFraction.snapTo(fraction)
-                    else -> animatedFraction.animateTo(fraction, tween(durationMillis = 400))
-                }
-            }
-
             Box(
                 modifier = Modifier
                     .fillMaxSize()
                     .drawWithContent {
                         val filledWidth = progressBarFilledWidth(
                             totalWidth = size.width,
-                            fraction = animatedFraction.value,
+                            fraction = fraction,
                             minimumWidth = PROGRESS_BAR_MINIMUM_FILL.toPx(),
                         )
                         clipRect(right = filledWidth) {
                             this@drawWithContent.drawContent()
-                            if (animatedFraction.value in 0f..<1f) {
+                            if (fraction in 0f..<1f) {
                                 drawShimmer(filledWidth, shimmer)
                             }
                         }

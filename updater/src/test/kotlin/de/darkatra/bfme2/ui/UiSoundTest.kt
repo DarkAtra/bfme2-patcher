@@ -3,7 +3,7 @@ package de.darkatra.bfme2.ui
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
-class HoverSoundTest {
+class UiSoundTest {
 
     @Test
     fun shouldKeepFullVolumeAtZeroDecibels() {

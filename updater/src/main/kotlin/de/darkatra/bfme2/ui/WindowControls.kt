@@ -1,6 +1,6 @@
 package de.darkatra.bfme2.ui
 
-import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -74,10 +74,13 @@ private fun WindowControlButton(
 
     val interactionSource = remember { MutableInteractionSource() }
     val hovered by interactionSource.collectIsHoveredAsState()
-    val background by animateColorAsState(
-        targetValue = if (hovered) hoverColor else Color.Transparent,
+    // only the strength is animated: the tint changes every frame during a background transition, and fading from transparent
+    // black darkened the fill
+    val hoverStrength by animateFloatAsState(
+        targetValue = if (hovered) 1f else 0f,
         animationSpec = tween(durationMillis = 120),
     )
+    val background = hoverColor.copy(alpha = hoverColor.alpha * hoverStrength)
     val iconColor = if (hovered) Color.White else panelTextColor(tint)
 
     Box(

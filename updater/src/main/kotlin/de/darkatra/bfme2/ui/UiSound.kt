@@ -3,10 +3,13 @@ package de.darkatra.bfme2.ui
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.compositionLocalOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import de.darkatra.bfme2.LOGGER
 import de.darkatra.bfme2.updater.generated.resources.Res
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
@@ -20,13 +23,25 @@ import kotlin.math.roundToInt
 
 private const val HOVER_SOUND_PATH = "files/hover.wav"
 private const val HOVER_SOUND_VOLUME = 0.05f
+private const val CLICK_SOUND_PATH = "files/click.wav"
 
-// the game plays up to 5 instances of this sound at once
+// the game plays the click (Gui_ShellMapSelect) at volume 50 and the hover (Gui_ShellMapMouseOver) at 15
+private const val CLICK_SOUND_VOLUME = HOVER_SOUND_VOLUME * 50f / 15f
+
+// the game plays up to 5 instances of the hover sound and 2 of the click sound at once
 private const val HOVER_SOUND_VOICES = 5
+private const val CLICK_SOUND_VOICES = 2
 
 internal val LocalSoundVolume = compositionLocalOf { 1f }
 
-internal object HoverSound {
+internal val HoverSound = UiSound(HOVER_SOUND_PATH, HOVER_SOUND_VOLUME, HOVER_SOUND_VOICES)
+internal val ClickSound = UiSound(CLICK_SOUND_PATH, CLICK_SOUND_VOLUME, CLICK_SOUND_VOICES)
+
+internal class UiSound(
+    private val path: String,
+    private val sampleVolume: Float,
+    private val voices: Int,
+) {
 
     private val mutex = Mutex()
     private var clips: List<Clip>? = null
@@ -53,12 +68,12 @@ internal object HoverSound {
             return null
         }
         return try {
-            val bytes = Res.readBytes(HOVER_SOUND_PATH)
+            val bytes = Res.readBytes(path)
             withContext(Dispatchers.IO) {
                 AudioSystem.getAudioInputStream(ByteArrayInputStream(bytes)).use { stream ->
                     val data = stream.readAllBytes()
-                    scale16BitPcm(data, HOVER_SOUND_VOLUME)
-                    List(HOVER_SOUND_VOICES) {
+                    scale16BitPcm(data, sampleVolume)
+                    List(voices) {
                         AudioSystem.getClip().apply {
                             open(stream.format, data, 0, data.size)
                         }
@@ -71,7 +86,7 @@ internal object HoverSound {
             throw e
         } catch (e: Exception) {
             unavailable = true
-            LOGGER.log(Level.WARNING, "Could not load the hover sound: ${e.message}", e)
+            LOGGER.log(Level.WARNING, "Could not load the sound '$path': ${e.message}", e)
             null
         }
     }
@@ -92,6 +107,19 @@ internal fun HoverSoundEffect(hovered: Boolean) {
     LaunchedEffect(hovered) {
         if (hovered) {
             HoverSound.play(volume)
+        }
+    }
+}
+
+@Composable
+internal fun rememberClickSound(): () -> Unit {
+    val volume = LocalSoundVolume.current
+    val scope = rememberCoroutineScope()
+    return remember(volume, scope) {
+        {
+            scope.launch {
+                ClickSound.play(volume)
+            }
         }
     }
 }

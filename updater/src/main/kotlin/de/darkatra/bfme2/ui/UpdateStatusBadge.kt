@@ -90,6 +90,7 @@ private fun UpdateAvailable(
     )
 
     HoverSoundEffect(hovered = hovered && enabled)
+    val clickSound = rememberClickSound()
 
     StatusRow(
         tint = tint,
@@ -107,7 +108,10 @@ private fun UpdateAvailable(
                 enabled = enabled,
                 interactionSource = interactionSource,
                 indication = null,
-                onClick = onUpdate,
+                onClick = {
+                    clickSound()
+                    onUpdate()
+                },
             ),
     ) {
         Spinner(

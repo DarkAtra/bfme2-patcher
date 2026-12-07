@@ -134,6 +134,7 @@ class GameMenuBarScope internal constructor(
         val menuScope = remember(tint) { GameMenuScope(tint, onDismiss = { expanded = false }) }
 
         HoverSoundEffect(hovered = hovered)
+        val clickSound = rememberClickSound()
 
         Box {
             Text(
@@ -156,6 +157,7 @@ class GameMenuBarScope internal constructor(
                         interactionSource = interactionSource,
                         indication = null,
                         onClick = {
+                            clickSound()
                             openedWithKeyboard = false
                             expanded = !expanded
                         },
@@ -293,6 +295,7 @@ class GameMenuScope internal constructor(
         )
 
         HoverSoundEffect(hovered = hovered && enabled)
+        val clickSound = rememberClickSound()
 
         Row(
             verticalAlignment = Alignment.CenterVertically,
@@ -312,7 +315,10 @@ class GameMenuScope internal constructor(
                             interactionSource = interactionSource,
                             indication = null,
                             role = Role.Button,
-                            onClick = onClick,
+                            onClick = {
+                                clickSound()
+                                onClick()
+                            },
                         )
 
                         else -> Modifier.toggleable(
@@ -321,7 +327,10 @@ class GameMenuScope internal constructor(
                             interactionSource = interactionSource,
                             indication = null,
                             role = Role.Checkbox,
-                            onValueChange = { onClick() },
+                            onValueChange = {
+                                clickSound()
+                                onClick()
+                            },
                         )
                     }
                 )
