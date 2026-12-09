@@ -27,6 +27,7 @@
 #include "patch_set.h"
 #include "patches.h"
 #include "production_ids.h"
+#include "queue_past_command_points.h"
 #include "random_faction_pool.h"
 #include "random_faction_pool_picker.h"
 #include "render_scope_names.h"
@@ -124,6 +125,7 @@ size_t applyPatches(const wchar_t *(&failed)[MAX_FAILED_PATCHES]) {
     runPatch(features::LIFE_DRAIN, L"Life drain on every hit", applyLifeDrain, failed, count);
     runPatch(features::MULTI_BUILDING_SELECT, L"Multi-building selection", applyMultiBuildingSelect, failed, count);
     runPatch(features::MULTI_BUILDING_COMMAND_BAR && features::MULTI_BUILDING_SELECT, L"Multi-building command bar", applyMultiBuildingCommandBar, failed, count);
+    runPatch(features::QUEUE_PAST_COMMAND_POINTS, L"Queue past the command point limit", applyQueuePastCommandPoints, failed, count);
     runPatch(features::LOBBY_DROPDOWNS_STAY_OPEN, L"Lobby dropdowns stay open", applyLobbyDropdownsStayOpen, failed, count);
     runPatch(features::RANDOM_FACTION_POOL, L"Random faction pool", applyRandomFactionPool, failed, count);
     runPatch(features::RANDOM_FACTION_POOL_PICKER && features::RANDOM_FACTION_POOL, L"Random faction pool picker", applyRandomFactionPoolPicker, failed, count);
