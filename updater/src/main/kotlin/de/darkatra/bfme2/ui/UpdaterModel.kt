@@ -6,6 +6,7 @@ import de.darkatra.bfme2.patch.PatchProgress
 import de.darkatra.bfme2.patch.PatchProgressListener
 import de.darkatra.bfme2.persistence.PersistenceService
 import de.darkatra.bfme2.persistence.PersistentState
+import de.darkatra.bfme2.persistence.PersistentStateWriter
 import de.darkatra.bfme2.registry.RegistryService
 import de.darkatra.bfme2.ui.UpdaterModel.State.ErrorDetails
 import de.darkatra.bfme2.ui.UpdaterModel.State.SelfUpdateState
@@ -40,6 +41,12 @@ class UpdaterModel : PatchProgressListener {
         )
     }
     val state: StateFlow<State> = _state.asStateFlow()
+
+    private val persistentStateWriter = PersistentStateWriter()
+
+    init {
+        Runtime.getRuntime().addShutdownHook(Thread(persistentStateWriter::flush))
+    }
 
     override suspend fun onPatchStarted() = withContext(Dispatchers.Main.immediate) {
         setProgress(INDETERMINATE_PROGRESS, "Downloading patch list...")
@@ -174,7 +181,7 @@ class UpdaterModel : PatchProgressListener {
     }
 
     private fun updatePersistentState() {
-        PersistenceService.savePersistentState(
+        persistentStateWriter.save(
             PersistentState(
                 timerEnabled = _state.value.timerEnabled,
                 skipIntroEnabled = _state.value.skipIntroEnabled,
