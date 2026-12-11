@@ -188,7 +188,7 @@ fun UpdaterView(
                             patchScope.launch {
                                 runCatching {
                                     when (state.hookEnabled) {
-                                        true -> GameUtils.launchGameBypassingDebugger(rotwkHomeDir, state.debugModeEnabled, state.modEnabled)
+                                        true -> GameUtils.launchGameBypassingDebugger(rotwkHomeDir, state.debugModeEnabled, state.modEnabled, state.borderlessEnabled)
                                         false -> GameUtils.launchGame(rotwkHomeDir)
                                     }
                                 }.also {

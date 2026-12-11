@@ -6,6 +6,7 @@
 #include "ai_build_queue.h"
 #include "ai_rebuild_targets.h"
 #include "ai_tunnel_routing.h"
+#include "borderless_window.h"
 #include "collision_pair_table.h"
 #include "command_line.h"
 #include "pathfinder_cell_centre.h"
@@ -139,6 +140,7 @@ size_t applyPatches(const wchar_t *(&failed)[MAX_FAILED_PATCHES]) {
     runPatch(features::OS_NAME_FALLBACK, L"OS name fallback", applyOsNameFallback, failed, count);
     runPatch(features::RENDER_THREAD, L"Render thread", applyRenderThread, failed, count);
     runPatch(features::FPS_COUNTER && hasArgument(L"-showfps"), L"FPS counter", applyFpsCounter, failed, count);
+    runPatch(features::BORDERLESS_WINDOW && hasArgument(L"-borderless"), L"Borderless window", applyBorderlessWindow, failed, count);
 
     if (hasArgument(L"-debugmode")) {
         instrumentation::apply(failed, count);

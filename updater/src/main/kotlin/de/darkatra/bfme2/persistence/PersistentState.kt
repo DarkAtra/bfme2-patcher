@@ -9,6 +9,7 @@ data class PersistentState(
     val newMusicEnabled: Boolean = false,
     val patch202Enabled: Boolean = true,
     val modEnabled: Boolean = true,
+    val borderlessEnabled: Boolean = false,
     val trayIconEnabled: Boolean = false,
     val debugModeEnabled: Boolean = false,
     val soundVolume: Float = 1f,

@@ -31,6 +31,7 @@ object GameUtils {
         rotwkHomeDir: Path,
         debugModeEnabled: Boolean,
         fpsCounterEnabled: Boolean,
+        borderlessEnabled: Boolean,
     ): Unit = withContext(Dispatchers.IO) {
 
         LOGGER.info("Launching game with game-patcher...")
@@ -43,6 +44,9 @@ object GameUtils {
             }
             if (fpsCounterEnabled) {
                 add("-showfps")
+            }
+            if (borderlessEnabled) {
+                add("-borderless")
             }
         }
 

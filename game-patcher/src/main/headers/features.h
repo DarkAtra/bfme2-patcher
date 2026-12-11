@@ -232,6 +232,10 @@
 #define GAME_PATCHER_FPS_COUNTER 1
 #endif
 
+#ifndef GAME_PATCHER_BORDERLESS_WINDOW
+#define GAME_PATCHER_BORDERLESS_WINDOW 1
+#endif
+
 namespace features {
 
     // Crash dumps: the dump the game writes when it crashes (DUMP_*.dmp in the game folder) also holds the memory around the
@@ -475,4 +479,8 @@ namespace features {
     // FPS counter: with -showfps on the game's command line, the frames per second are shown in the top left corner
     // (fps_counter.cpp).
     constexpr bool FPS_COUNTER = GAME_PATCHER_FPS_COUNTER != 0;
+
+    // Borderless window: with -borderless on the game's command line, the game runs in a window without a frame that covers its
+    // whole monitor at any resolution; the picture is stretched to it (borderless_window.cpp).
+    constexpr bool BORDERLESS_WINDOW = GAME_PATCHER_BORDERLESS_WINDOW != 0;
 }

@@ -31,6 +31,7 @@ class UpdaterModel : PatchProgressListener {
                 newMusicEnabled = it.newMusicEnabled,
                 patch202Enabled = it.patch202Enabled,
                 modEnabled = it.modEnabled,
+                borderlessEnabled = it.borderlessEnabled,
                 trayIconEnabled = it.trayIconEnabled,
                 hookEnabled = hostOs == OS.Windows && RegistryService.hasExpansionDebugger(),
                 debugModeEnabled = it.debugModeEnabled,
@@ -140,6 +141,11 @@ class UpdaterModel : PatchProgressListener {
         updatePersistentState()
     }
 
+    fun setBorderlessEnabled(borderlessEnabled: Boolean) {
+        _state.update { it.copy(borderlessEnabled = borderlessEnabled) }
+        updatePersistentState()
+    }
+
     fun setTrayIconEnabled(trayIconEnabled: Boolean) {
         _state.update { it.copy(trayIconEnabled = trayIconEnabled, isVisible = true) }
         updatePersistentState()
@@ -175,6 +181,7 @@ class UpdaterModel : PatchProgressListener {
                 newMusicEnabled = _state.value.newMusicEnabled,
                 patch202Enabled = _state.value.patch202Enabled,
                 modEnabled = _state.value.modEnabled,
+                borderlessEnabled = _state.value.borderlessEnabled,
                 trayIconEnabled = _state.value.trayIconEnabled,
                 debugModeEnabled = _state.value.debugModeEnabled,
                 soundVolume = _state.value.soundVolume
@@ -202,6 +209,7 @@ class UpdaterModel : PatchProgressListener {
         val newMusicEnabled: Boolean = false,
         val patch202Enabled: Boolean = true,
         val modEnabled: Boolean = true,
+        val borderlessEnabled: Boolean = false,
 
         val trayIconEnabled: Boolean = false,
         val hookEnabled: Boolean = false,

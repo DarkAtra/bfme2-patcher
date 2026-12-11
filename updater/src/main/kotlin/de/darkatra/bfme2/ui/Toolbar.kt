@@ -105,6 +105,14 @@ fun Toolbar(
                     updaterModel.setModEnabled(modEnabled)
                 }
             )
+            CheckboxItem(
+                text = "Borderless Window",
+                enabled = state.hookEnabled && !state.patchInProgress && state.errorDetails == null,
+                checked = state.borderlessEnabled,
+                onCheckedChange = { borderlessEnabled ->
+                    updaterModel.setBorderlessEnabled(borderlessEnabled)
+                }
+            )
         }
 
         Menu(text = "Updater Settings") {
