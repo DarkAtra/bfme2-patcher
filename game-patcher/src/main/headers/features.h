@@ -236,6 +236,10 @@
 #define GAME_PATCHER_BORDERLESS_WINDOW 1
 #endif
 
+#ifndef GAME_PATCHER_RESOLUTION_LIST
+#define GAME_PATCHER_RESOLUTION_LIST 1
+#endif
+
 namespace features {
 
     // Crash dumps: the dump the game writes when it crashes (DUMP_*.dmp in the game folder) also holds the memory around the
@@ -483,4 +487,8 @@ namespace features {
     // Borderless window: with -borderless on the game's command line, the game runs in a window without a frame that covers its
     // whole monitor at any resolution; the picture is stretched to it (borderless_window.cpp).
     constexpr bool BORDERLESS_WINDOW = GAME_PATCHER_BORDERLESS_WINDOW != 0;
+
+    // Resolution list: the options screen offers every resolution of the monitor from 800 pixels wide, not only the 4:3 ones
+    // (resolution_list.cpp).
+    constexpr bool RESOLUTION_LIST = GAME_PATCHER_RESOLUTION_LIST != 0;
 }

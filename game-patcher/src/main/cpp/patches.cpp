@@ -53,6 +53,7 @@
 #include "os_name_fallback.h"
 #include "render_rate.h"
 #include "render_thread.h"
+#include "resolution_list.h"
 #include "shroud_fade.h"
 #include "sse_math.h"
 #include "sse_control_reset.h"
@@ -141,6 +142,7 @@ size_t applyPatches(const wchar_t *(&failed)[MAX_FAILED_PATCHES]) {
     runPatch(features::RENDER_THREAD, L"Render thread", applyRenderThread, failed, count);
     runPatch(features::FPS_COUNTER && hasArgument(L"-showfps"), L"FPS counter", applyFpsCounter, failed, count);
     runPatch(features::BORDERLESS_WINDOW && hasArgument(L"-borderless"), L"Borderless window", applyBorderlessWindow, failed, count);
+    runPatch(features::RESOLUTION_LIST, L"Resolution list", applyResolutionList, failed, count);
 
     if (hasArgument(L"-debugmode")) {
         instrumentation::apply(failed, count);
