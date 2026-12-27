@@ -11,15 +11,18 @@ import de.darkatra.bfme2.map.worldinfo.WorldInfo
 import de.darkatra.bfme2.toWindowsFileTimestamp
 import java.nio.file.Files
 import java.nio.file.Path
+import kotlin.io.path.copyTo
 import kotlin.io.path.createDirectories
 import kotlin.io.path.deleteIfExists
 import kotlin.io.path.fileSize
 import kotlin.io.path.getLastModifiedTime
 import kotlin.io.path.inputStream
+import kotlin.io.path.isDirectory
 import kotlin.io.path.name
 import kotlin.io.path.pathString
 
 private const val ORIGINAL_MAPS_DIR = "original-maps"
+private const val MY_MAPS_DIR = "my-maps"
 private const val EDITED_MAPS_DIR = "edited-maps"
 private const val OUTPUT_FILE_NAME = "!maps.big"
 
@@ -38,6 +41,9 @@ object MapBuilderApplication {
 
         val originalMapsDir = Path.of(ORIGINAL_MAPS_DIR)
         println("Reading maps from: ${originalMapsDir.pathString}")
+
+        val myMapsDir = Path.of(MY_MAPS_DIR)
+        println("Reading custom maps from: ${myMapsDir.pathString}")
 
         val editedMapsDir = Path.of(EDITED_MAPS_DIR)
         println("Writing edited maps to: ${editedMapsDir.pathString}")
@@ -68,6 +74,17 @@ object MapBuilderApplication {
                     println("** Writing edited map to: ${editedMapOutPath.pathString}")
                     mapFieWriter.write(editedMapOutPath, editedMap, MapFileCompression.ZLIB)
                 }
+
+            if (myMapsDir.isDirectory()) {
+                myMapsDir.readFilesInDirectory().forEach { file ->
+                    val customMapOutPath = editedMapsDir.resolve(myMapsDir.relativize(file))
+                    customMapOutPath.parent.createDirectories()
+                    println("** Copying custom map file to: ${customMapOutPath.pathString}")
+                    file.copyTo(customMapOutPath, overwrite = true)
+                }
+            } else {
+                println("** Skipping custom maps, directory does not exist: ${myMapsDir.pathString}")
+            }
         }
 
         val outFile = Path.of(OUTPUT_FILE_NAME)
