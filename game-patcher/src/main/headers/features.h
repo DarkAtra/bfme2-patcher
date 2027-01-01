@@ -244,6 +244,10 @@
 #define GAME_PATCHER_SPELLBOOK_BUILDING_PLACEMENT 1
 #endif
 
+#ifndef GAME_PATCHER_PLACEMENT_ZONES
+#define GAME_PATCHER_PLACEMENT_ZONES 1
+#endif
+
 #ifndef GAME_PATCHER_FACTION_SPELL_STORE
 #define GAME_PATCHER_FACTION_SPELL_STORE 1
 #endif
@@ -511,6 +515,10 @@ namespace features {
     // Spellbook building placement: a spell button with an Object in the INI places that building like a porter does, for its normal
     // price; it builds itself (spellbook_building_placement.cpp).
     constexpr bool SPELLBOOK_BUILDING_PLACEMENT = GAME_PATCHER_SPELLBOOK_BUILDING_PLACEMENT != 0;
+
+    // Placement zones: the INI properties CreatesPlacementZone and RequiresPlacementZone keep a building of a porter or the
+    // spellbook within the range of an aura, e.g. a fog (placement_zones.cpp).
+    constexpr bool PLACEMENT_ZONES = GAME_PATCHER_PLACEMENT_ZONES != 0;
 
     // Faction spell store: a faction's spell store is read from SpellStore_<Side>.apt when that file exists
     // (faction_spell_store.cpp).

@@ -34,6 +34,8 @@
 // that (interface + 0x16) is the one Player::onStructureCreated sets for every site of a porter or a plot: damage does not stop the
 // construction. The engine clears it on completion. The spell itself is cast last, for its cooldown, sound and effects.
 //
+// placement_zones.cpp adds its rule to the availability, the preview, the click and the order through the same functions.
+//
 // A site that builds itself skips Player::onStructureConstructionComplete, the only place that gives a building's command points
 // after construction (0x0068E0C2); they are given at GettingBuiltBehavior's own completion (0x00856AEE) instead. That hook sees every
 // site that builds itself for the first time; a building that already has its points is not given them twice (+0x4A0).
