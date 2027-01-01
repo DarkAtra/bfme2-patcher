@@ -35,6 +35,8 @@ namespace {
 
     constexpr double START_FRACTION = 0.10;
 
+    bool applied = false;
+
     struct CaveData {
         float fraction;
         float one;
@@ -241,5 +243,11 @@ bool applyConstructionInitialHealth() {
         return false;
     }
 
+    applied = true;
     return true;
+}
+
+float constructionStartHealth(const float maximum) {
+    const float start = applied ? static_cast<float>(START_FRACTION) * maximum : 1.0f;
+    return start > 1.0f ? start : 1.0f;
 }
