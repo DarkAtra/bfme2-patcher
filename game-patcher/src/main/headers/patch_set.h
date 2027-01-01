@@ -278,7 +278,7 @@ namespace patching {
         return static_cast<BYTE *>(VirtualAlloc(nullptr, CAVE_SIZE, MEM_COMMIT | MEM_RESERVE, PAGE_EXECUTE_READWRITE));
     }
 
-    constexpr size_t MAX_RECORDS = 64;
+    constexpr size_t MAX_RECORDS = 96;
 
     struct PatchRecord {
         const wchar_t *name;

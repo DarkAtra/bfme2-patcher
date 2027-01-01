@@ -34,7 +34,7 @@ namespace {
     // around each register, enough for the neighbouring heap blocks
     constexpr uintptr_t REGISTER_WINDOW = 0x4000;
     constexpr size_t MAX_RANGES = 192;
-    constexpr size_t COMMENT_SIZE = 8192;
+    constexpr size_t COMMENT_SIZE = 16384;
 
     struct Range {
         uintptr_t base;
