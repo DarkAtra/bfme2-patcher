@@ -103,6 +103,8 @@ Patches that change the simulation must be the same for every player in a match.
 | `FPS_COUNTER`                                                 | Shows the frames per second in the top left corner, only when the game is started with `-showfps`.                                                                                                                                                                                                                                 |
 | `BORDERLESS_WINDOW`                                           | Only when the game is started with `-borderless`: the game runs in a window without a frame that always covers the whole monitor, whatever resolution is set (the picture is stretched to it). Alt-tab is instant.                                                                                                                 |
 | `RESOLUTION_LIST`                                             | The options screen offers every resolution the monitor supports from 800 pixels wide, including widescreen ones, instead of only the 4:3 ones.                                                                                                                                                                                     |
+| `TERRAIN_TEXTURES`                                            | Maps load faster, most of all with high texture quality: the textures of the ground are compressed on several processor cores instead of one after another, and come out byte for byte the same.                                                                                                                                   |
+| `TERRAIN_TEXTURES_CHECK`                                      | Off by default, for test builds. Makes every ground texture again the game's way, compares the two and adds the result to `%TEMP%\bfme2-terrain-textures.txt`.                                                                                                                                                                     |
 
 ### Debug mode
 
@@ -132,7 +134,7 @@ The timers record into a file mapping named `Local\GamePatcherStats`, which the 
   documents informed others (the 60 fps patch, the uncapped frame rate). Each derived patch names its source in its header.
 - [BFME2 Accelerator](https://github.com/OhadBaehr/bfme2-accelerator) by Ohad Baehr (MIT), studied in Clement Julia's
   [fork](https://github.com/ClementJ18/bfme2-accelerator): the render thread is a port of its design, including its table of
-  Direct3D methods, and the uncapped frame rate takes its approach.
+  Direct3D methods, the uncapped frame rate takes its approach, and so do the ground textures made on several cores.
 - [EasyHook](https://easyhook.github.io) by Christoph Husse and Justin Stenning (MIT): the `gethostbyname` hook.
 
 The licences are in [THIRD-PARTY-NOTICES.txt](../THIRD-PARTY-NOTICES.txt).

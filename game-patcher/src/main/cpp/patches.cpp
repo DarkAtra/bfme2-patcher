@@ -56,6 +56,7 @@
 #include "resolution_list.h"
 #include "shroud_fade.h"
 #include "sse_math.h"
+#include "terrain_textures.h"
 #include "sse_control_reset.h"
 #include "tooltip_kill_count.h"
 #include "tooltip_timers.h"
@@ -143,6 +144,7 @@ size_t applyPatches(const wchar_t *(&failed)[MAX_FAILED_PATCHES]) {
     runPatch(features::FPS_COUNTER && hasArgument(L"-showfps"), L"FPS counter", applyFpsCounter, failed, count);
     runPatch(features::BORDERLESS_WINDOW && hasArgument(L"-borderless"), L"Borderless window", applyBorderlessWindow, failed, count);
     runPatch(features::RESOLUTION_LIST, L"Resolution list", applyResolutionList, failed, count);
+    runPatch(features::TERRAIN_TEXTURES, L"Terrain textures", applyTerrainTextures, failed, count);
 
     if (hasArgument(L"-debugmode")) {
         instrumentation::apply(failed, count);

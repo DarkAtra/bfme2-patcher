@@ -47,7 +47,7 @@ by Ohad Baehr (studied in Clement Julia's fork, https://github.com/ClementJ18/bf
 
 game-patcher's render thread is a port of its design: recording the game's Direct3D calls for a second thread, the kind and
 argument layout of every method (transcribed from its gen_rt_hooks.py), staged buffer and surface locks. The uncapped frame rate
-takes its approach of frames that only draw.
+takes its approach of frames that only draw. The ground textures use its idea of compressing textures on worker threads.
 
 MIT License
 

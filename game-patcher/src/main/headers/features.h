@@ -240,6 +240,14 @@
 #define GAME_PATCHER_RESOLUTION_LIST 1
 #endif
 
+#ifndef GAME_PATCHER_TERRAIN_TEXTURES
+#define GAME_PATCHER_TERRAIN_TEXTURES 1
+#endif
+
+#ifndef GAME_PATCHER_TERRAIN_TEXTURES_CHECK
+#define GAME_PATCHER_TERRAIN_TEXTURES_CHECK 0
+#endif
+
 namespace features {
 
     // Crash dumps: the dump the game writes when it crashes (DUMP_*.dmp in the game folder) also holds the memory around the
@@ -491,4 +499,12 @@ namespace features {
     // Resolution list: the options screen offers every resolution of the monitor from 800 pixels wide, not only the 4:3 ones
     // (resolution_list.cpp).
     constexpr bool RESOLUTION_LIST = GAME_PATCHER_RESOLUTION_LIST != 0;
+
+    // Terrain textures: while a map loads, the ground's textures are compressed on several cores instead of one after another, with
+    // the same bytes (terrain_textures.cpp).
+    constexpr bool TERRAIN_TEXTURES = GAME_PATCHER_TERRAIN_TEXTURES != 0;
+
+    // Terrain textures check (off, for test builds): every ground texture is made again the game's way and compared; the result is
+    // added to %TEMP%\bfme2-terrain-textures.txt. Loading then takes longer than without the patch.
+    constexpr bool TERRAIN_TEXTURES_CHECK = GAME_PATCHER_TERRAIN_TEXTURES_CHECK != 0;
 }
