@@ -47,7 +47,7 @@ fun main(args: Array<String>) {
 object ModBuilderApplication {
 
     private val bfmeLocationService = BfmeLocationService
-    private val excludedDirs = listOf(".git", ".gitignore", ".idea", ENGLISH_TRANSLATION_FILE, GERMAN_TRANSLATION_FILE)
+    private val excludedDirs = listOf(".git", ".gitignore", ".idea", "docs", ENGLISH_TRANSLATION_FILE, GERMAN_TRANSLATION_FILE)
 
     fun build(debug: Boolean, withAssets: Boolean) {
 
