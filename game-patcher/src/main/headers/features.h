@@ -244,6 +244,10 @@
 #define GAME_PATCHER_SPELLBOOK_BUILDING_PLACEMENT 1
 #endif
 
+#ifndef GAME_PATCHER_FACTION_SPELL_STORE
+#define GAME_PATCHER_FACTION_SPELL_STORE 1
+#endif
+
 #ifndef GAME_PATCHER_TERRAIN_TEXTURES
 #define GAME_PATCHER_TERRAIN_TEXTURES 1
 #endif
@@ -507,6 +511,10 @@ namespace features {
     // Spellbook building placement: a spell button with an Object in the INI places that building like a porter does, for its normal
     // price; it builds itself (spellbook_building_placement.cpp).
     constexpr bool SPELLBOOK_BUILDING_PLACEMENT = GAME_PATCHER_SPELLBOOK_BUILDING_PLACEMENT != 0;
+
+    // Faction spell store: a faction's spell store is read from SpellStore_<Side>.apt when that file exists
+    // (faction_spell_store.cpp).
+    constexpr bool FACTION_SPELL_STORE = GAME_PATCHER_FACTION_SPELL_STORE != 0;
 
     // Terrain textures: while a map loads, the ground's textures are compressed on several cores instead of one after another, with
     // the same bytes (terrain_textures.cpp).

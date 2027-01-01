@@ -47,6 +47,7 @@
 #include "mount_health_ratio.h"
 #include "siege_wall_teleport_fix.h"
 #include "spellbook_building_placement.h"
+#include "faction_spell_store.h"
 #include "mount_toggle_crash_fix.h"
 #include "ai_tactic_teardown.h"
 #include "network_catch_up.h"
@@ -146,6 +147,7 @@ size_t applyPatches(const wchar_t *(&failed)[MAX_FAILED_PATCHES]) {
     runPatch(features::BORDERLESS_WINDOW && hasArgument(L"-borderless"), L"Borderless window", applyBorderlessWindow, failed, count);
     runPatch(features::RESOLUTION_LIST, L"Resolution list", applyResolutionList, failed, count);
     runPatch(features::SPELLBOOK_BUILDING_PLACEMENT, L"Spellbook building placement", applySpellbookBuildingPlacement, failed, count);
+    runPatch(features::FACTION_SPELL_STORE, L"Faction spell store", applyFactionSpellStore, failed, count);
     runPatch(features::TERRAIN_TEXTURES, L"Terrain textures", applyTerrainTextures, failed, count);
 
     if (hasArgument(L"-debugmode")) {
