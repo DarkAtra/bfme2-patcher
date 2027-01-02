@@ -61,6 +61,7 @@ namespace {
     constexpr uintptr_t IS_LOCATION_LEGAL_TO_BUILD = 0x00796810;
     constexpr uintptr_t CAN_MAKE_UNIT = 0x00793ECB;
     constexpr uintptr_t GETTING_BUILT_VTABLE = 0x00C56BF0;
+    constexpr uintptr_t SPECIAL_POWER_MODULE_VTABLE = 0x00C64FF0;
     constexpr uintptr_t START_SELF_CONSTRUCTION = 0x008566DF;
     constexpr uintptr_t SET_FIRST_CONSTRUCTION = 0x0085745F;
 
@@ -69,6 +70,7 @@ namespace {
     constexpr uint32_t CAN_MAKE_UNIT_SLOT = 0x64;
     constexpr uint32_t START_SELF_CONSTRUCTION_SLOT = 0x10;
     constexpr uint32_t SET_FIRST_CONSTRUCTION_SLOT = 0x28;
+    constexpr uint32_t IS_READY_SLOT = 0x04;
     constexpr uint32_t GROUND_HEIGHT_SLOT = 0x18;
     constexpr uint32_t BODY_HEALTH_SLOT = 0x10;
     constexpr uint32_t BODY_MAXIMUM_HEALTH_SLOT = 0x1C;
@@ -82,6 +84,8 @@ namespace {
     constexpr uintptr_t BUTTON_TEMPLATE = 0x0075D1DC;
     constexpr uintptr_t IS_EQUIVALENT_TO = 0x0073D5C2;
     constexpr uintptr_t CAN_USE_SPECIAL_POWER = 0x007B1D79;
+    constexpr uintptr_t GET_SPECIAL_POWER_MODULE = 0x0068C26D;
+    constexpr uintptr_t IS_READY = 0x00896C72;
     constexpr uintptr_t DO_SPECIAL_POWER_AT_LOCATION = 0x0068E754;
     constexpr uintptr_t NEW_OBJECT = 0x006D165E;
     constexpr uintptr_t LEAVE_WORLD = 0x0068C18F;
@@ -267,6 +271,12 @@ namespace {
         return nullptr;
     }
 
+    // CAN_USE_SPECIAL_POWER leaves the cooldown to the button
+    bool isReady(const void *spellBook, const void *power) {
+        const void *module = call<const void *>(GET_SPECIAL_POWER_MODULE, spellBook, power);
+        return module != nullptr && callSlot<bool>(module, IS_READY_SLOT);
+    }
+
     void pay(uint8_t *player, const void *spellBook, const void *building, uint8_t *site) {
         const auto cost = call<uint32_t>(COST_TO_BUILD, building, static_cast<const void *>(player), spellBook, -1);
         call<uint32_t>(WITHDRAW, player + PLAYER_MONEY, cost, static_cast<const void *>(player + PLAYER_SCORE), 1);
@@ -337,7 +347,7 @@ namespace {
         const void *building = call<const void *>(FIND_TEMPLATE_BY_ID, read<const void *>(THE_THING_FACTORY), templateId);
         const void *power = building != nullptr ? powerFor(spellBook, building) : nullptr;
         if (power == nullptr || !call<bool>(CAN_USE_SPECIAL_POWER, read<const void *>(THE_SPECIAL_POWER_STORE), spellBook, power)
-            || !canMake(spellBook, building)) {
+            || !isReady(spellBook, power) || !canMake(spellBook, building)) {
             return true;
         }
         const int legal = callSlot<int>(read<const void *>(THE_BUILD_ASSISTANT), IS_LOCATION_LEGAL_SLOT, &position, building, angle,
@@ -368,6 +378,10 @@ namespace {
         set.expect(IS_EQUIVALENT_TO, isEquivalentTo);
         const BYTE canUseSpecialPower[13] = {0xB8, 0x71, 0x65, 0xB9, 0x00, 0xE8, 0x6D, 0xB1, 0x28, 0x00, 0x83, 0xEC, 0x0C};
         set.expect(CAN_USE_SPECIAL_POWER, canUseSpecialPower);
+        const BYTE getSpecialPowerModule[12] = {0x83, 0x7C, 0x24, 0x04, 0x00, 0x75, 0x04, 0x33, 0xC0, 0xEB, 0x31, 0x56};
+        set.expect(GET_SPECIAL_POWER_MODULE, getSpecialPowerModule);
+        const BYTE isReadyEntry[13] = {0x56, 0x8B, 0xF1, 0x80, 0x7E, 0x18, 0x00, 0x74, 0x04, 0x32, 0xC0, 0x5E, 0xC3};
+        set.expect(IS_READY, isReadyEntry);
         const BYTE doSpecialPowerAtLocation[14] = {0x55, 0x8B, 0xEC, 0x57, 0x8B, 0xF9, 0x8D, 0x8F, 0xC8, 0x01, 0x00, 0x00, 0xE8, 0x4F};
         set.expect(DO_SPECIAL_POWER_AT_LOCATION, doSpecialPowerAtLocation);
         const BYTE newObject[12] = {0x55, 0x8B, 0xEC, 0x53, 0x56, 0x57, 0x8B, 0x7D, 0x08, 0x33, 0xDB, 0x3B};
@@ -424,6 +438,7 @@ namespace {
         set.expectSlot(BUILD_ASSISTANT_VTABLE + CAN_MAKE_UNIT_SLOT, CAN_MAKE_UNIT);
         set.expectSlot(GETTING_BUILT_VTABLE + START_SELF_CONSTRUCTION_SLOT, START_SELF_CONSTRUCTION);
         set.expectSlot(GETTING_BUILT_VTABLE + SET_FIRST_CONSTRUCTION_SLOT, SET_FIRST_CONSTRUCTION);
+        set.expectSlot(SPECIAL_POWER_MODULE_VTABLE + IS_READY_SLOT, IS_READY);
         // mov al, [esp + 4] / mov [ecx + 0x16], al / ret 4
         const BYTE setFirstConstruction[10] = {0x8A, 0x44, 0x24, 0x04, 0x88, 0x41, 0x16, 0xC2, 0x04, 0x00};
         set.expect(SET_FIRST_CONSTRUCTION, setFirstConstruction);
