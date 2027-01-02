@@ -83,7 +83,7 @@ class UpdaterModel : PatchProgressListener {
     }
 
     override suspend fun onPatchFinished() = withContext(Dispatchers.Main.immediate) {
-        setProgress(1f, "Ready to start the game.")
+        setProgress(1f, "Ready to start the game")
         setPatchInProgress(false)
         setPatchedOnce(true)
     }
@@ -209,7 +209,7 @@ class UpdaterModel : PatchProgressListener {
         val gameRunning: Boolean = false,
 
         val progress: Float = 0f,
-        val progressText: String = "Waiting for user input.",
+        val progressText: String = "Waiting for user input",
 
         val timerEnabled: Boolean = false,
         val skipIntroEnabled: Boolean = false,
