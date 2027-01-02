@@ -244,6 +244,10 @@
 #define GAME_PATCHER_RESOLUTION_LIST 1
 #endif
 
+#ifndef GAME_PATCHER_ANTI_ALIASING
+#define GAME_PATCHER_ANTI_ALIASING 1
+#endif
+
 #ifndef GAME_PATCHER_SPELLBOOK_BUILDING_PLACEMENT
 #define GAME_PATCHER_SPELLBOOK_BUILDING_PLACEMENT 1
 #endif
@@ -519,6 +523,10 @@ namespace features {
     // Resolution list: the options screen offers every resolution of the monitor from 800 pixels wide, not only the 4:3 ones
     // (resolution_list.cpp).
     constexpr bool RESOLUTION_LIST = GAME_PATCHER_RESOLUTION_LIST != 0;
+
+    // Anti-aliasing: the edges of the 3D view are smoothed before the control bar and the menus are drawn, unless the game is started
+    // with -noantialiasing (anti_aliasing.cpp).
+    constexpr bool ANTI_ALIASING = GAME_PATCHER_ANTI_ALIASING != 0;
 
     // Spellbook building placement: a spell button with an Object in the INI places that building like a porter does, for its normal
     // price; it builds itself (spellbook_building_placement.cpp).

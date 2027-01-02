@@ -6,6 +6,7 @@
 #include "ai_build_queue.h"
 #include "ai_rebuild_targets.h"
 #include "ai_tunnel_routing.h"
+#include "anti_aliasing.h"
 #include "borderless_window.h"
 #include "collision_pair_table.h"
 #include "command_line.h"
@@ -149,6 +150,7 @@ size_t applyPatches(const wchar_t *(&failed)[MAX_FAILED_PATCHES]) {
     runPatch(features::FPS_COUNTER && hasArgument(L"-showfps"), L"FPS counter", applyFpsCounter, failed, count);
     runPatch(features::BORDERLESS_WINDOW && hasArgument(L"-borderless"), L"Borderless window", applyBorderlessWindow, failed, count);
     runPatch(features::RESOLUTION_LIST, L"Resolution list", applyResolutionList, failed, count);
+    runPatch(features::ANTI_ALIASING && !hasArgument(L"-noantialiasing"), L"Anti-aliasing", applyAntiAliasing, failed, count);
     runPatch(features::SPELLBOOK_BUILDING_PLACEMENT, L"Spellbook building placement", applySpellbookBuildingPlacement, failed, count);
     // after the spellbook placement, which expects the two functions this one hooks
     runPatch(features::PLACEMENT_ZONES, L"Placement zones", applyPlacementZones, failed, count);
