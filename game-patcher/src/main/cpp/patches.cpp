@@ -59,6 +59,7 @@
 #include "resolution_list.h"
 #include "shroud_fade.h"
 #include "sse_math.h"
+#include "steady_shadows.h"
 #include "terrain_textures.h"
 #include "sse_control_reset.h"
 #include "tooltip_kill_count.h"
@@ -140,6 +141,7 @@ size_t applyPatches(const wchar_t *(&failed)[MAX_FAILED_PATCHES]) {
     runPatch(features::NETWORK_COMMAND_SEND, L"Network command send", applyNetworkCommandSend, failed, count);
     runPatch(features::MATERIAL_PARAMETERS, L"Material parameters", applyMaterialParameters, failed, count);
     runPatch(features::HEAT_HAZE_SQUARES, L"Heat haze squares", applyHeatHazeSquares, failed, count);
+    runPatch(features::STEADY_SHADOWS, L"Steady shadows", applySteadyShadows, failed, count);
     runPatch(features::ANIMATION_CHANNELS, L"Animation channels", applyAnimationChannels, failed, count);
     runPatch(features::AI_TUNNEL_ROUTING, L"AI tunnel routing", applyAiTunnelRouting, failed, count);
     runPatch(features::OS_NAME_FALLBACK, L"OS name fallback", applyOsNameFallback, failed, count);

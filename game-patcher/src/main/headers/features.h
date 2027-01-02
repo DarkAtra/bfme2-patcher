@@ -204,6 +204,10 @@
 #define GAME_PATCHER_HEAT_HAZE_SQUARES 1
 #endif
 
+#ifndef GAME_PATCHER_STEADY_SHADOWS
+#define GAME_PATCHER_STEADY_SHADOWS 1
+#endif
+
 #ifndef GAME_PATCHER_ANIMATION_CHANNELS
 #define GAME_PATCHER_ANIMATION_CHANNELS 1
 #endif
@@ -471,6 +475,10 @@ namespace features {
     // Heat haze squares: the heat haze of fire effects (SMUDGE.tga particles) no longer shows as squares; it samples a copy of the
     // frame instead of the texture it draws into, and half a texel closer to where it is drawn (heat_haze_squares.cpp).
     constexpr bool HEAT_HAZE_SQUARES = GAME_PATCHER_HEAT_HAZE_SQUARES != 0;
+
+    // Steady shadows: the shadow map moves by whole texels and changes its size in steps, so that the edges of shadows stay still
+    // while the camera moves (steady_shadows.cpp).
+    constexpr bool STEADY_SHADOWS = GAME_PATCHER_STEADY_SHADOWS != 0;
 
     // Animation channels: the rotation and position channels of animated models are evaluated in one step each instead of a
     // chain of calls, with the same poses (animation_channels.cpp).
